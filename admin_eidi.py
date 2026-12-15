@@ -51,7 +51,7 @@ def parse_price_safe(val):
     return 0.0
 
 
-# --- 1. ΤΡΟΠΟΠΟΙΗΣΗ ΧΑΛΙΩΝ (TrXalia - Ενεργές) ---
+# --- 1. ΤΡΟΠΟΠΟΙΗΣΗ ΧΑΛΙΩΝ (TrXalia - Ενεργές + Φίλτρα) ---
 def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
@@ -162,6 +162,64 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       key="search_xalia_selectbox",
   )
 
+  # --- ΦΙΛΤΡΑ: ΤΙΜΗ / ΗΜΕΡΟΜΗΝΙΑ ΠΑΡΑΛΑΒΗΣ / ΚΑΤΑΣΤΑΣΗ ---
+  col_f1, col_f2, col_f3 = st.columns(3)
+
+  with col_f1:
+    price_filter = st.selectbox(
+        "💶 Τιμή",
+        ["Όλες", "Τιμή 0€", "Τιμή > 0€"],
+        index=0,
+        key="flt_price_xalia",
+    )
+
+  with col_f2:
+    date_filter = st.selectbox(
+        "📅 Ημερομηνία Παραλαβής",
+        ["Όλες", "Σημερινή"],
+        index=0,
+        key="flt_date_xalia",
+    )
+
+  date_col_candidates = [
+      "DateIn",
+      "Date",
+      "CreatedAt",
+      "DateCreated",
+      "Imerominia",
+      "Ημερομηνία Παραλαβής",
+      "Ημερομηνία",
+  ]
+  date_col = next(
+      (c for c in date_col_candidates if c in df_active.columns), None
+  )
+
+  available_statuses = (
+      sorted(
+          df_active["Status"]
+          .dropna()
+          .astype(str)
+          .str.strip()
+          .replace("", pd.NA)
+          .dropna()
+          .unique()
+          .tolist()
+      )
+      if "Status" in df_active.columns
+      else []
+  )
+
+  with col_f3:
+    status_filter = st.selectbox(
+        "📌 Κατάσταση",
+        ["Όλες"] + available_statuses,
+        index=0,
+        key="flt_status_xalia",
+    )
+
+  df_filtered = df_active.copy()
+
+  # 1. Φίλτρο Πελάτη
   if search_selection != "-- Όλοι οι Πελάτες --":
 
     def match_selected(row):
@@ -170,12 +228,53 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       display_str = f"{c_name} ({phone_show})" if phone_show else c_name
       return display_str == search_selection
 
-    df_filtered = df_active[df_active.apply(match_selected, axis=1)]
-  else:
-    df_filtered = df_active
+    df_filtered = df_filtered[df_filtered.apply(match_selected, axis=1)]
+
+  # 2. Φίλτρο Τιμής (0€ ή > 0€)
+  if price_filter != "Όλες" and not df_filtered.empty:
+    prices_series = df_filtered.get(
+        "TotalPrice", pd.Series(0.0, index=df_filtered.index)
+    ).apply(parse_price_safe)
+    if price_filter == "Τιμή 0€":
+      df_filtered = df_filtered[prices_series == 0.0]
+    elif price_filter == "Τιμή > 0€":
+      df_filtered = df_filtered[prices_series > 0.0]
+
+  # 3. Φίλτρο Ημερομηνίας Παραλαβής (Σημερινή ή Όλες)
+  if date_filter == "Σημερινή" and not df_filtered.empty:
+    if date_col:
+      today_iso = datetime.now().strftime("%Y-%m-%d")
+      today_gr = datetime.now().strftime("%d/%m/%Y")
+      today_gr_short = today_gr
+      try:
+        today_gr_short = datetime.now().strftime("%#d/%#m/%Y")
+      except:
+        pass
+
+      col_as_str = df_filtered[date_col].astype(str)
+      mask_today = (
+          col_as_str.str.contains(today_iso, case=False, na=False)
+          | col_as_str.str.contains(today_gr, case=False, na=False)
+          | col_as_str.str.contains(today_gr_short, case=False, na=False)
+      )
+      df_filtered = df_filtered[mask_today]
+    else:
+      st.warning(
+          "⚠️ Δεν βρέθηκε στήλη ημερομηνίας παραλαβής στον πίνακα `TrXalia`."
+      )
+
+  # 4. Φίλτρο Κατάστασης
+  if (
+      status_filter != "Όλες"
+      and not df_filtered.empty
+      and "Status" in df_filtered.columns
+  ):
+    df_filtered = df_filtered[
+        df_filtered["Status"].astype(str).str.strip() == status_filter
+    ]
 
   if df_filtered.empty:
-    st.warning("⚠️ Δεν βρέθηκαν ενεργές εγγραφές.")
+    st.warning("⚠️ Δεν βρέθηκαν ενεργές εγγραφές με τα επιλεγμένα φίλτρα.")
     return
 
   st.write(f"Βρέθηκαν **{len(df_filtered)}** ενεργές εγγραφές:")
@@ -631,9 +730,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
     if date_col:
       today_iso = datetime.now().strftime("%Y-%m-%d")
       today_gr = datetime.now().strftime("%d/%m/%Y")
-      today_gr_short = datetime.now().strftime("%-d/%-m/%Y") if hasattr(
-          datetime.now(), "strftime"
-      ) else today_gr
+      today_gr_short = today_gr
       try:
         today_gr_short = datetime.now().strftime("%#d/%#m/%Y")
       except:

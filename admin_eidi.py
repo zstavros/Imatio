@@ -10,7 +10,7 @@ STATUS_OPTIONS = [
     "Παραδόθηκε",
 ]
 
-# --- CSS ΓΙΑ ΤΑ ΚΟΥΜΠΙΑ ---
+# --- CSS ΓΙΑ ΤΑ ΚΟΥΜΠΙΑ & ΤΑ BADGES ---
 st.markdown(
     """
     <style>
@@ -25,10 +25,44 @@ st.markdown(
         .stButton > button:hover {
             background-color: #28334f !important;
         }
+        .imatio-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .imatio-badge {
+            background-color: #262730;
+            border: 1px solid #444;
+            color: #f0f2f6;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .imatio-badge-ready {
+            background-color: #1f3a5f;
+            border: 1px solid #4a8fe7;
+            color: #ffffff;
+        }
+        .imatio-badge-done {
+            background-color: #1d3b2b;
+            border: 1px solid #3fa36c;
+            color: #e6fff0;
+        }
     </style>
 """,
     unsafe_allow_html=True,
 )
+
+
+def _render_badges_html(badges):
+  """Δημιουργεί HTML κουτάκια από λίστα tuples (html_text, extra_class)."""
+  parts = []
+  for text, extra_cls in badges:
+    cls = f"imatio-badge {extra_cls}".strip()
+    parts.append(f'<span class="{cls}">{text}</span>')
+  return f'<div class="imatio-badges">{"".join(parts)}</div>'
 
 
 # --- ΒΟΗΘΗΤΙΚΗ ΣΥΝΑΡΤΗΣΗ ΓΙΑ ΑΣΦΑΛΗ ΑΝΑΓΝΩΣΗ ΤΙΜΩΝ ---
@@ -292,11 +326,26 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
 
     is_etoimo = str(status_val).strip().lower() == "έτοιμο"
-    prefix_icon = "🔵 [ΕΤΟΙΜΟ] " if is_etoimo else "📌 "
-    sep = " 🔹 " if is_etoimo else " 🔸 "
-    expander_label = f"{prefix_icon}ID: #{tr_id}{sep}{c_name} ({phone_show}){sep}Barcode: {code_val}{sep}Θέση: {place_val}{sep}Τιμή: {price_val}€{sep}Κατάσταση: {status_val}{sep}{item_name}"
+    prefix_icon = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
+    expander_label = f"{prefix_icon} ID: #{tr_id} — {c_name} ({item_name})"
 
     with st.expander(expander_label):
+      st.markdown(
+          _render_badges_html([
+              (f"<b>ID:</b> #{tr_id}", ""),
+              (f"👤 {c_name} ({phone_show})", ""),
+              (f"🏷️ <b>Barcode:</b> {code_val}", ""),
+              (f"📍 <b>Θέση:</b> {place_val}", ""),
+              (f"💶 <b>Τιμή:</b> {price_val}€", ""),
+              (
+                  f"📌 {status_val}",
+                  "imatio-badge-ready" if is_etoimo else "",
+              ),
+              (f" rug: {item_name}".replace(" rug: ", "🧶 "), ""),
+          ]),
+          unsafe_allow_html=True,
+      )
+
       col1, col2, col3, col4, col5 = st.columns(5)
 
       with col1:
@@ -479,9 +528,21 @@ def render_delivered_xalia_tab(df_xalia, df_customers, get_worksheet_fn):
 
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
 
-    expander_label = f"✅ ID: #{tr_id} 🔹 {c_name} ({phone_show}) 🔹 Barcode: {code_val} 🔹 Τιμή: {price_val}€ 🔹 Παράδοση: {date_out} 🔹 {item_name}"
+    expander_label = f"✅ ID: #{tr_id} — {c_name} ({item_name})"
 
     with st.expander(expander_label):
+      st.markdown(
+          _render_badges_html([
+              (f"<b>ID:</b> #{tr_id}", ""),
+              (f"👤 {c_name} ({phone_show})", ""),
+              (f"🏷️ <b>Barcode:</b> {code_val}", ""),
+              (f"💶 <b>Τιμή:</b> {price_val}€", ""),
+              (f"📅 <b>Παράδοση:</b> {date_out}", "imatio-badge-done"),
+              (f"🧶 {item_name}", ""),
+          ]),
+          unsafe_allow_html=True,
+      )
+
       col1, col2, col3, col4, col5 = st.columns(5)
 
       with col1:
@@ -776,11 +837,25 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
     curr_pr = parse_price_safe(row.get("TotalPrice", 0.0))
 
     is_etoimo = str(status_val).strip().lower() == "έτοιμο"
-    prefix_icon = "🔵 [ΕΤΟΙΜΟ] " if is_etoimo else "📌 "
-    sep = " 🔹 " if is_etoimo else " 🔸 "
-    expander_label = f"{prefix_icon}ID: #{tr_id}{sep}{c_name} ({phone_show}){sep}Θέση: {place_val}{sep}Τιμή: {curr_pr}€{sep}Κατάσταση: {status_val}{sep}{item_name}"
+    prefix_icon = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
+    expander_label = f"{prefix_icon} ID: #{tr_id} — {c_name} ({item_name})"
 
     with st.expander(expander_label):
+      st.markdown(
+          _render_badges_html([
+              (f"<b>ID:</b> #{tr_id}", ""),
+              (f"👤 {c_name} ({phone_show})", ""),
+              (f"📍 <b>Θέση:</b> {place_val}", ""),
+              (f"💶 <b>Τιμή:</b> {curr_pr}€", ""),
+              (
+                  f"📌 {status_val}",
+                  "imatio-badge-ready" if is_etoimo else "",
+              ),
+              (f"👕 {item_name}", ""),
+          ]),
+          unsafe_allow_html=True,
+      )
+
       col1, col2, col3 = st.columns(3)
 
       with col1:
@@ -965,9 +1040,21 @@ def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
 
     curr_pr = parse_price_safe(row.get("TotalPrice", 0.0))
 
-    expander_label = f"✅ ID: #{tr_id} 🔹 {c_name} ({phone_show}) 🔹 Θέση: {place_val} 🔹 Τιμή: {curr_pr}€ 🔹 Παράδοση: {date_out} 🔹 {item_name}"
+    expander_label = f"✅ ID: #{tr_id} — {c_name} ({item_name})"
 
     with st.expander(expander_label):
+      st.markdown(
+          _render_badges_html([
+              (f"<b>ID:</b> #{tr_id}", ""),
+              (f"👤 {c_name} ({phone_show})", ""),
+              (f"📍 <b>Θέση:</b> {place_val}", ""),
+              (f"💶 <b>Τιμή:</b> {curr_pr}€", ""),
+              (f"📅 <b>Παράδοση:</b> {date_out}", "imatio-badge-done"),
+              (f"👕 {item_name}", ""),
+          ]),
+          unsafe_allow_html=True,
+      )
+
       col1, col2, col3 = st.columns(3)
 
       with col1:
@@ -1039,83 +1126,7 @@ def render_item_loading_tab(df_customers, df_items, get_worksheet_fn):
         (ik for ik in ["ItName", "Name", "ItemName"] if ik in df_items.columns),
         None,
     )
-    col_cat_key = next(
-        (
-            ck
-            for ck in ["Category", "CAT", "CategoryName"]
-            if ck in df_items.columns
-        ),
-        None,
-    )
-
-    if col_name_key and col_cat_key:
-      roucha_items = (
-          df_items[
-              df_items[col_cat_key].astype(str).str.strip().str.lower()
-              == "ρούχα"
-          ][col_name_key]
-          .dropna()
-          .astype(str)
-          .str.strip()
-          .tolist()
+    if col_name_key:
+      item_choices.extend(
+          sorted(df_items[col_name_key].dropna().astype(str).unique().tolist())
       )
-      if roucha_items:
-        item_choices += roucha_items
-
-  with st.form("item_loading_form", clear_on_submit=True):
-    col_nav, col_empty, col_save = st.columns([1, 1, 1])
-
-    with col_nav:
-      form_back = st.form_submit_button("🏠 ΑΡΧΙΚΗ", use_container_width=True)
-      if form_back:
-        st.session_state["active_subview"] = "menu"
-        st.rerun()
-
-    with col_save:
-      submitted = st.form_submit_button("💾 SAVE", use_container_width=True)
-
-    st.markdown("### 👕 Καταχώρηση Ρούχων & Ειδών")
-
-    sel_cust = st.selectbox("Πελάτης", cust_choices)
-    sel_item = st.selectbox("Είδος", item_choices)
-    shelf = st.text_input("Ράφι / Θέση")
-    price = st.number_input("Τιμή (€)", min_value=0.0, step=0.5)
-    status = st.selectbox(
-        "Εργασία / Κατάσταση", ["Πλύσιμο", "Στεγνό Καθάρισμα", "Σιδέρωμα"]
-    )
-
-  if submitted:
-    if (
-        sel_cust == "-- Επιλέξτε Πελάτη --"
-        or sel_item == "-- Επιλέξτε Είδος --"
-    ):
-      st.error("❌ Παρακαλώ συμπληρώστε Πελάτη και Είδος!")
-    else:
-      try:
-        ws = get_worksheet_fn("TrItems")
-        data = ws.get_all_records()
-        df = pd.DataFrame(data)
-
-        next_id = 1
-        if not df.empty and "TransactionID" in df.columns:
-          ids = pd.to_numeric(df["TransactionID"], errors="coerce").dropna()
-          if not ids.empty:
-            next_id = int(ids.max()) + 1
-
-        row_data = [
-            next_id,
-            sel_cust,
-            sel_item,
-            shelf,
-            datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "",
-            price,
-            status,
-        ]
-
-        ws.append_row(row_data)
-        st.session_state["df_tr_items"] = pd.DataFrame()
-        st.success(f"✅ Το είδος καταχωρήθηκε επιτυχώς με μοναδικό ID #{next_id}!")
-        st.rerun()
-      except Exception as e:
-        st.error(f"❌ Σφάλμα: {e}")

@@ -10,7 +10,7 @@ STATUS_OPTIONS = [
     "Παραδόθηκε",
 ]
 
-# --- CSS ΓΙΑ ΤΑ ΚΟΥΜΠΙΑ & ΤΑ ΚΟΥΤΑΚΙΑ ΣΤΗΝ ΚΕΦΑΛΙΔΑ ΤΟΥ EXPANDER ---
+# --- CSS GIA TA KOUMPIA & TA KOUTAKIA STIN KEFALIDA TOU EXPANDER ---
 st.markdown(
     """
     <style>
@@ -29,29 +29,27 @@ st.markdown(
             display: flex !important;
             align-items: center !important;
             flex-wrap: wrap !important;
-            gap: 6px !important;
-            padding-top: 8px !important;
-            padding-bottom: 8px !important;
+            gap: 8px !important;
+            padding-top: 10px !important;
+            padding-bottom: 10px !important;
         }
         div[data-testid="stExpander"] summary code {
-            background-color: #2b2d38 !important;
-            color: #f3f4f6 !important;
-            border: 1px solid #4b5563 !important;
+            background-color: #323646 !important;
+            color: #f9fafb !important;
+            border: 1.5px solid #94a3b8 !important;
             border-radius: 8px !important;
-            padding: 3px 9px !important;
+            padding: 4px 10px !important;
             margin: 2px 3px !important;
             font-family: inherit !important;
             font-size: 13px !important;
-            font-weight: 500 !important;
+            font-weight: 600 !important;
             white-space: nowrap !important;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06) !important;
         }
-        /* Κόκκινο pill όταν η τιμή είναι 0 (σε browsers που υποστηρίζουν :has) */
-        div[data-testid="stExpander"] summary code:has(span.imatio-zero-price),
         div[data-testid="stExpander"] summary code[data-price-zero="true"] {
-            background-color: #5c1d24 !important;
-            border-color: #ef4444 !important;
-            color: #fee2e2 !important;
-            font-weight: 700 !important;
+            background-color: #4a1d24 !important;
+            border-color: #f87171 !important;
+            color: #fecaca !important;
         }
     </style>
 """,
@@ -72,6 +70,62 @@ def _price_pill(price_val):
   if is_zero:
     return f"`🔴 Τιμή: {clean_p}€`"
   return f"`Τιμή: {clean_p}€`"
+
+
+def _parse_dim_safe(val):
+  if val is None or (isinstance(val, float) and pd.isna(val)):
+    return 0.0
+  s = str(val).strip().replace(",", ".")
+  if not s:
+    return 0.0
+  try:
+    return float(s)
+  except Exception:
+    return 0.0
+
+
+def _build_price_m2_map(df_items):
+  price_map = {}
+  if df_items is None or df_items.empty:
+    return price_map
+
+  df_it = df_items.copy()
+  df_it.columns = [str(c).strip() for c in df_it.columns]
+
+  name_col = next(
+      (c for c in ["ItName", "Name", "ItemName"] if c in df_it.columns),
+      None,
+  )
+  if not name_col:
+    return price_map
+
+  price_col = next(
+      (
+          c
+          for c in [
+              "Price m2",
+              "PriceM2",
+              "Price_m2",
+              "Price per m2",
+              "Τιμή m2",
+              "Τιμή/τ.μ.",
+          ]
+          if c in df_it.columns
+      ),
+      None,
+  )
+  if not price_col and len(df_it.columns) >= 4:
+    # Stili D sto Excel (0-based index 3)
+    price_col = df_it.columns[3]
+
+  if not price_col:
+    return price_map
+
+  for _, r in df_it.iterrows():
+    it_name = str(r.get(name_col, "")).strip()
+    if it_name:
+      price_map[it_name.lower()] = parse_price_safe(r.get(price_col, 0.0))
+  return price_map
 
 
 def _build_xalia_active_label(
@@ -146,7 +200,7 @@ def _build_items_delivered_label(
   return "✅ " + " ".join(pills)
 
 
-# --- ΒΟΗΘΗΤΙΚΗ ΣΥΝΑΡΤΗΣΗ ΓΙΑ ΑΣΦΑΛΗ ΑΝΑΓΝΩΣΗ ΤΙΜΩΝ ---
+# --- VOI8ITIKI SYNARTISI GIA ASFALI ANAGNOSI TIMON ---
 def parse_price_safe(val):
   if pd.isna(val) or val == "" or val is None:
     return 0.0
@@ -162,11 +216,130 @@ def parse_price_safe(val):
   )
   try:
     return float(s_val)
-  except:
+  except Exception:
     return 0.0
 
 
-# --- 1. ΤΡΟΠΟΠΟΙΗΣΗ ΧΑΛΙΩΝ (TrXalia - Ενεργές + Φίλτρα) ---
+def _render_xalia_dims_and_price_inputs(
+    row,
+    place_val,
+    price_val,
+    default_price_m2,
+    key_prefix,
+    idx,
+    tr_id,
+):
+  len_key = f"{key_prefix}len_{tr_id}_{idx}"
+  hei_key = f"{key_prefix}hei_{tr_id}_{idx}"
+  pm2_key = f"{key_prefix}pm2_{tr_id}_{idx}"
+  prc_key = f"{key_prefix}prc_{tr_id}_{idx}"
+  snap_key = f"{key_prefix}snap_{tr_id}_{idx}"
+
+  init_len = _parse_dim_safe(row.get("Length", ""))
+  init_hei = _parse_dim_safe(row.get("Height", ""))
+
+  if len_key not in st.session_state:
+    st.session_state[len_key] = init_len
+  if hei_key not in st.session_state:
+    st.session_state[hei_key] = init_hei
+  if pm2_key not in st.session_state:
+    st.session_state[pm2_key] = float(default_price_m2)
+  if prc_key not in st.session_state:
+    st.session_state[prc_key] = float(price_val)
+
+  curr_len = _parse_dim_safe(st.session_state[len_key])
+  curr_hei = _parse_dim_safe(st.session_state[hei_key])
+  curr_pm2 = parse_price_safe(st.session_state[pm2_key])
+
+  prev_snap = st.session_state.get(snap_key)
+  curr_snap = (round(curr_len, 4), round(curr_hei, 4), round(curr_pm2, 4))
+
+  if prev_snap is None:
+    st.session_state[snap_key] = curr_snap
+  elif curr_snap != prev_snap:
+    st.session_state[snap_key] = curr_snap
+    if curr_len > 0 and curr_hei > 0 and curr_pm2 > 0:
+      st.session_state[prc_key] = round(curr_len * curr_hei * curr_pm2, 2)
+
+  m2_val = round(
+      _parse_dim_safe(st.session_state[len_key])
+      * _parse_dim_safe(st.session_state[hei_key]),
+      2,
+  )
+
+  c_len, c_hei, c_m2, c_pm2, c_prc = st.columns([1, 1, 0.9, 1, 1.1])
+  with c_len:
+    new_len = st.number_input(
+        "Μήκος (m)",
+        min_value=0.0,
+        step=0.05,
+        format="%.2f",
+        key=len_key,
+    )
+  with c_hei:
+    new_hei = st.number_input(
+        "Ύψος (m)",
+        min_value=0.0,
+        step=0.05,
+        format="%.2f",
+        key=hei_key,
+    )
+  with c_m2:
+    st.text_input(
+        "Σύνολο m²",
+        value=f"{m2_val:.2f}",
+        disabled=True,
+        key=f"{key_prefix}m2_view_{tr_id}_{idx}",
+    )
+  with c_pm2:
+    new_pm2 = st.number_input(
+        "Τιμή / m² (€)",
+        min_value=0.0,
+        step=0.5,
+        format="%.2f",
+        key=pm2_key,
+    )
+  with c_prc:
+    new_price = st.number_input(
+        "Τιμή (€)",
+        min_value=0.0,
+        step=0.5,
+        format="%.2f",
+        key=prc_key,
+    )
+
+  # Epanaypologismos m2 meta tis treis nees times (gia apothikeusi)
+  m2_after = round(float(new_len) * float(new_hei), 2)
+  if (round(float(new_len), 4), round(float(new_hei), 4), round(float(new_pm2), 4)) != st.session_state.get(snap_key):
+    st.session_state[snap_key] = (
+        round(float(new_len), 4),
+        round(float(new_hei), 4),
+        round(float(new_pm2), 4),
+    )
+    if float(new_len) > 0 and float(new_hei) > 0 and float(new_pm2) > 0:
+      new_price = round(float(new_len) * float(new_hei) * float(new_pm2), 2)
+      st.session_state[prc_key] = new_price
+
+  col_plc, col_st = st.columns([1.3, 1])
+  with col_plc:
+    new_place = st.text_input(
+        "Θέση", value=str(place_val), key=f"{key_prefix}plc_{tr_id}_{idx}"
+    )
+  with col_st:
+    curr_st = row.get("Status", STATUS_OPTIONS[0])
+    new_st = st.selectbox(
+        "Κατάσταση",
+        STATUS_OPTIONS,
+        index=STATUS_OPTIONS.index(curr_st)
+        if curr_st in STATUS_OPTIONS
+        else 0,
+        key=f"{key_prefix}st_x_{tr_id}_{idx}",
+    )
+
+  return str(new_len), str(new_hei), m2_after, new_pm2, new_place, new_price, new_st
+
+
+# --- 1. TROPOPOIISI XALION (TrXalia - Energes + Filtra) ---
 def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
@@ -178,29 +351,32 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
     st.info("Δεν βρέθηκαν εγγραφές στα Χαλιά.")
     return
 
+  price_m2_map = _build_price_m2_map(df_items)
+
   df_active = df_xalia[
       df_xalia["Status"].astype(str).str.strip().str.lower() != "παραδόθηκε"
   ].copy()
 
-  if not df_items.empty:
-    df_items.columns = df_items.columns.str.strip()
+  if df_items is not None and not df_items.empty:
+    df_items_copy = df_items.copy()
+    df_items_copy.columns = df_items_copy.columns.str.strip()
     col_name_key = next(
-        (ik for ik in ["ItName", "Name", "ItemName"] if ik in df_items.columns),
+        (ik for ik in ["ItName", "Name", "ItemName"] if ik in df_items_copy.columns),
         None,
     )
     col_cat_key = next(
         (
             ck
             for ck in ["Category", "CAT", "CategoryName"]
-            if ck in df_items.columns
+            if ck in df_items_copy.columns
         ),
         None,
     )
 
     if col_name_key and col_cat_key:
       xalia_items_list = (
-          df_items[
-              df_items[col_cat_key].astype(str).str.strip().str.lower()
+          df_items_copy[
+              df_items_copy[col_cat_key].astype(str).str.strip().str.lower()
               == "χαλιά"
           ][col_name_key]
           .dropna()
@@ -277,7 +453,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       key="search_xalia_selectbox",
   )
 
-  # --- ΦΙΛΤΡΑ: ΤΙΜΗ / ΗΜΕΡΟΜΗΝΙΑ ΠΑΡΑΛΑΒΗΣ / ΚΑΤΑΣΤΑΣΗ ---
+  # --- FILTRA: TIMI / IMEROMINIA PARALAVIS / KATASTASI ---
   col_f1, col_f2, col_f3 = st.columns(3)
 
   with col_f1:
@@ -334,7 +510,6 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
 
   df_filtered = df_active.copy()
 
-  # 1. Φίλτρο Πελάτη
   if search_selection != "-- Όλοι οι Πελάτες --":
 
     def match_selected(row):
@@ -345,7 +520,6 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
 
     df_filtered = df_filtered[df_filtered.apply(match_selected, axis=1)]
 
-  # 2. Φίλτρο Τιμής (0€ ή > 0€)
   if price_filter != "Όλες" and not df_filtered.empty:
     prices_series = df_filtered.get(
         "TotalPrice", pd.Series(0.0, index=df_filtered.index)
@@ -355,7 +529,6 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
     elif price_filter == "Τιμή > 0€":
       df_filtered = df_filtered[prices_series > 0.0]
 
-  # 3. Φίλτρο Ημερομηνίας Παραλαβής (Σημερινή ή Όλες)
   if date_filter == "Σημερινή" and not df_filtered.empty:
     if date_col:
       today_iso = datetime.now().strftime("%Y-%m-%d")
@@ -363,7 +536,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       today_gr_short = today_gr
       try:
         today_gr_short = datetime.now().strftime("%#d/%#m/%Y")
-      except:
+      except Exception:
         pass
 
       col_as_str = df_filtered[date_col].astype(str)
@@ -378,7 +551,6 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
           "⚠️ Δεν βρέθηκε στήλη ημερομηνίας παραλαβής στον πίνακα `TrXalia`."
       )
 
-  # 4. Φίλτρο Κατάστασης
   if (
       status_filter != "Όλες"
       and not df_filtered.empty
@@ -401,10 +573,11 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
     code_val = str(row.get("Code", "-"))
     place_val = row.get("Place", row.get("Shelf", "-"))
     status_val = row.get("Status", "-")
-    item_name = row.get("ItName", "")
+    item_name = str(row.get("ItName", "")).strip()
     phone_show = cust_phone_map.get(c_name, "-")
 
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
+    default_pm2 = price_m2_map.get(item_name.lower(), 0.0)
 
     expander_label = _build_xalia_active_label(
         tr_id,
@@ -418,34 +591,17 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
     )
 
     with st.expander(expander_label):
-      col1, col2, col3, col4, col5 = st.columns(5)
-
-      with col1:
-        new_len = st.text_input(
-            "Μήκος (m)", value=str(row.get("Length", "")), key=f"len_{tr_id}_{idx}"
-        )
-      with col2:
-        new_hei = st.text_input(
-            "Ύψος (m)", value=str(row.get("Height", "")), key=f"hei_{tr_id}_{idx}"
-        )
-      with col3:
-        new_place = st.text_input(
-            "Θέση", value=str(place_val), key=f"plc_{tr_id}_{idx}"
-        )
-      with col4:
-        new_price = st.number_input(
-            "Τιμή (€)", value=price_val, step=1.0, key=f"prc_{tr_id}_{idx}"
-        )
-      with col5:
-        curr_st = row.get("Status", STATUS_OPTIONS[0])
-        new_st = st.selectbox(
-            "Κατάσταση",
-            STATUS_OPTIONS,
-            index=STATUS_OPTIONS.index(curr_st)
-            if curr_st in STATUS_OPTIONS
-            else 0,
-            key=f"st_x_{tr_id}_{idx}",
-        )
+      new_len, new_hei, m2_val, new_pm2, new_place, new_price, new_st = (
+          _render_xalia_dims_and_price_inputs(
+              row=row,
+              place_val=place_val,
+              price_val=price_val,
+              default_price_m2=default_pm2,
+              key_prefix="",
+              idx=idx,
+              tr_id=tr_id,
+          )
+      )
 
       if st.button(
           "💾 Αποθήκευση Αλλαγών",
@@ -462,6 +618,10 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
             ws.update_cell(sheet_row, cols.index("Length") + 1, new_len)
           if "Height" in cols:
             ws.update_cell(sheet_row, cols.index("Height") + 1, new_hei)
+          if "m2" in cols:
+            ws.update_cell(sheet_row, cols.index("m2") + 1, m2_val)
+          elif "M2" in cols:
+            ws.update_cell(sheet_row, cols.index("M2") + 1, m2_val)
 
           place_col_name = (
               "Place" if "Place" in cols else ("Shelf" if "Shelf" in cols else None)
@@ -488,8 +648,10 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 1Β. ΠΑΡΑΔΟΜΕΝΑ ΧΑΛΙΑ (Με δυνατότητα διόρθωσης & επαναφοράς) ---
-def render_delivered_xalia_tab(df_xalia, df_customers, get_worksheet_fn):
+# --- 1B. PARADOMENA XALIA ---
+def render_delivered_xalia_tab(
+    df_xalia, df_customers, get_worksheet_fn, df_items=None
+):
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
     if st.button(
@@ -501,6 +663,8 @@ def render_delivered_xalia_tab(df_xalia, df_customers, get_worksheet_fn):
   if df_xalia.empty:
     st.info("Δεν βρέθηκαν εγγραφές στα Χαλιά.")
     return
+
+  price_m2_map = _build_price_m2_map(df_items)
 
   df_delivered = df_xalia[
       df_xalia["Status"].astype(str).str.strip().str.lower() == "παραδόθηκε"
@@ -593,49 +757,29 @@ def render_delivered_xalia_tab(df_xalia, df_customers, get_worksheet_fn):
     c_name = row.get("CustomerName", "Άγνωστος")
     code_val = str(row.get("Code", "-"))
     place_val = row.get("Place", row.get("Shelf", "-"))
-    item_name = row.get("ItName", "")
+    item_name = str(row.get("ItName", "")).strip()
     phone_show = cust_phone_map.get(c_name, "-")
     date_out = row.get("DateOut", "-")
 
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
+    default_pm2 = price_m2_map.get(item_name.lower(), 0.0)
 
     expander_label = _build_xalia_delivered_label(
         tr_id, c_name, phone_show, code_val, price_val, date_out, item_name
     )
 
     with st.expander(expander_label):
-      col1, col2, col3, col4, col5 = st.columns(5)
-
-      with col1:
-        new_len = st.text_input(
-            "Μήκος (m)",
-            value=str(row.get("Length", "")),
-            key=f"d_len_{tr_id}_{idx}",
-        )
-      with col2:
-        new_hei = st.text_input(
-            "Ύψος (m)",
-            value=str(row.get("Height", "")),
-            key=f"d_hei_{tr_id}_{idx}",
-        )
-      with col3:
-        new_place = st.text_input(
-            "Θέση", value=str(place_val), key=f"d_plc_{tr_id}_{idx}"
-        )
-      with col4:
-        new_price = st.number_input(
-            "Τιμή (€)", value=price_val, step=1.0, key=f"d_prc_{tr_id}_{idx}"
-        )
-      with col5:
-        curr_st = row.get("Status", STATUS_OPTIONS[0])
-        new_st = st.selectbox(
-            "Κατάσταση",
-            STATUS_OPTIONS,
-            index=STATUS_OPTIONS.index(curr_st)
-            if curr_st in STATUS_OPTIONS
-            else 0,
-            key=f"d_st_x_{tr_id}_{idx}",
-        )
+      new_len, new_hei, m2_val, new_pm2, new_place, new_price, new_st = (
+          _render_xalia_dims_and_price_inputs(
+              row=row,
+              place_val=place_val,
+              price_val=price_val,
+              default_price_m2=default_pm2,
+              key_prefix="d_",
+              idx=idx,
+              tr_id=tr_id,
+          )
+      )
 
       if st.button(
           "💾 Αποθήκευση Αλλαγών",
@@ -652,6 +796,10 @@ def render_delivered_xalia_tab(df_xalia, df_customers, get_worksheet_fn):
             ws.update_cell(sheet_row, cols.index("Length") + 1, new_len)
           if "Height" in cols:
             ws.update_cell(sheet_row, cols.index("Height") + 1, new_hei)
+          if "m2" in cols:
+            ws.update_cell(sheet_row, cols.index("m2") + 1, m2_val)
+          elif "M2" in cols:
+            ws.update_cell(sheet_row, cols.index("M2") + 1, m2_val)
 
           place_col_name = (
               "Place" if "Place" in cols else ("Shelf" if "Shelf" in cols else None)
@@ -674,7 +822,7 @@ def render_delivered_xalia_tab(df_xalia, df_customers, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 2. ΤΡΟΠΟΠΟΙΗΣΗ ΡΟΥΧΩΝ / ΕΙΔΩΝ (TrItems - Ενεργές + Φίλτρα) ---
+# --- 2. TROPOPOIISI ROUXON / EIDON (TrItems - Energes + Filtra) ---
 def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
@@ -769,7 +917,6 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
       key="search_items_selectbox",
   )
 
-  # --- ΦΙΛΤΡΑ: ΤΙΜΗ / ΗΜΕΡΟΜΗΝΙΑ ΠΑΡΑΛΑΒΗΣ / ΚΑΤΑΣΤΑΣΗ ---
   col_f1, col_f2, col_f3 = st.columns(3)
 
   with col_f1:
@@ -826,7 +973,6 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
 
   df_filtered = df_active.copy()
 
-  # 1. Φίλτρο Πελάτη
   if search_selection != "-- Όλοι οι Πελάτες --":
 
     def match_selected(row):
@@ -837,7 +983,6 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
 
     df_filtered = df_filtered[df_filtered.apply(match_selected, axis=1)]
 
-  # 2. Φίλτρο Τιμής (0€ ή > 0€)
   if price_filter != "Όλες" and not df_filtered.empty:
     prices_series = df_filtered.get(
         "TotalPrice", pd.Series(0.0, index=df_filtered.index)
@@ -847,7 +992,6 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
     elif price_filter == "Τιμή > 0€":
       df_filtered = df_filtered[prices_series > 0.0]
 
-  # 3. Φίλτρο Ημερομηνίας Παραλαβής (Σημερινή ή Όλες)
   if date_filter == "Σημερινή" and not df_filtered.empty:
     if date_col:
       today_iso = datetime.now().strftime("%Y-%m-%d")
@@ -855,7 +999,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
       today_gr_short = today_gr
       try:
         today_gr_short = datetime.now().strftime("%#d/%#m/%Y")
-      except:
+      except Exception:
         pass
 
       col_as_str = df_filtered[date_col].astype(str)
@@ -870,7 +1014,6 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
           "⚠️ Δεν βρέθηκε στήλη ημερομηνίας παραλαβής στον πίνακα `TrItems`."
       )
 
-  # 4. Φίλτρο Κατάστασης
   if (
       status_filter != "Όλες"
       and not df_filtered.empty
@@ -959,7 +1102,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 2Β. ΠΑΡΑΔΟΜΕΝΑ ΡΟΥΧΑ (Με δυνατότητα διόρθωσης & επαναφοράς) ---
+# --- 2B. PARADOMENA ROUXA ---
 def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
@@ -1144,7 +1287,7 @@ def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 3. ΚΑΤΑΧΩΡΗΣΗ ΡΟΥΧΩΝ / ΕΙΔΩΝ ---
+# --- 3. KATAXORISI ROUXON / EIDON ---
 def render_item_loading_tab(df_customers, df_items, get_worksheet_fn):
   if df_customers.empty:
     st.warning("⚠️ Δεν βρέθηκαν πελάτες.")

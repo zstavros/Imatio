@@ -10,7 +10,7 @@ STATUS_OPTIONS = [
     "Παραδόθηκε",
 ]
 
-# --- CSS ΓΙΑ ΤΑ ΚΟΥΜΠΙΑ & ΤΑ BADGES ---
+# --- CSS ΓΙΑ ΤΑ ΚΟΥΜΠΙΑ & ΤΑ ΚΟΥΤΑΚΙΑ ΣΤΗΝ ΚΕΦΑΛΙΔΑ ΤΟΥ EXPANDER ---
 st.markdown(
     """
     <style>
@@ -25,30 +25,25 @@ st.markdown(
         .stButton > button:hover {
             background-color: #28334f !important;
         }
-        .imatio-badges {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 14px;
+        div[data-testid="stExpander"] summary {
+            display: flex !important;
+            align-items: center !important;
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+            padding-top: 8px !important;
+            padding-bottom: 8px !important;
         }
-        .imatio-badge {
-            background-color: #262730;
-            border: 1px solid #444;
-            color: #f0f2f6;
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 13px;
-            line-height: 1.4;
-        }
-        .imatio-badge-ready {
-            background-color: #1f3a5f;
-            border: 1px solid #4a8fe7;
-            color: #ffffff;
-        }
-        .imatio-badge-done {
-            background-color: #1d3b2b;
-            border: 1px solid #3fa36c;
-            color: #e6fff0;
+        div[data-testid="stExpander"] summary code {
+            background-color: #2b2d38 !important;
+            color: #f3f4f6 !important;
+            border: 1px solid #4b5563 !important;
+            border-radius: 8px !important;
+            padding: 3px 9px !important;
+            margin: 2px 3px !important;
+            font-family: inherit !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            white-space: nowrap !important;
         }
     </style>
 """,
@@ -56,13 +51,65 @@ st.markdown(
 )
 
 
-def _render_badges_html(badges):
-  """Δημιουργεί HTML κουτάκια από λίστα tuples (html_text, extra_class)."""
-  parts = []
-  for text, extra_cls in badges:
-    cls = f"imatio-badge {extra_cls}".strip()
-    parts.append(f'<span class="{cls}">{text}</span>')
-  return f'<div class="imatio-badges">{"".join(parts)}</div>'
+def _clean_pill_text(val):
+  return str(val).replace("`", "").strip()
+
+
+def _build_xalia_active_label(tr_id, c_name, phone_show, code_val, place_val, price_val, status_val, item_name):
+  is_etoimo = str(status_val).strip().lower() == "έτοιμο"
+  prefix = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
+  pills = [
+      f"`ID: #{_clean_pill_text(tr_id)}`",
+      f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
+      f"`Barcode: {_clean_pill_text(code_val)}`",
+      f"`Θέση: {_clean_pill_text(place_val)}`",
+      f"`Τιμή: {_clean_pill_text(price_val)}€`",
+      f"`Κατάσταση: {_clean_pill_text(status_val)}`",
+  ]
+  if str(item_name).strip():
+    pills.append(f"`{_clean_pill_text(item_name)}`")
+  return f"{prefix} " + " ".join(pills)
+
+
+def _build_xalia_delivered_label(tr_id, c_name, phone_show, code_val, price_val, date_out, item_name):
+  pills = [
+      f"`ID: #{_clean_pill_text(tr_id)}`",
+      f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
+      f"`Barcode: {_clean_pill_text(code_val)}`",
+      f"`Τιμή: {_clean_pill_text(price_val)}€`",
+      f"`Παράδοση: {_clean_pill_text(date_out)}`",
+  ]
+  if str(item_name).strip():
+    pills.append(f"`{_clean_pill_text(item_name)}`")
+  return "✅ " + " ".join(pills)
+
+
+def _build_items_active_label(tr_id, c_name, phone_show, place_val, price_val, status_val, item_name):
+  is_etoimo = str(status_val).strip().lower() == "έτοιμο"
+  prefix = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
+  pills = [
+      f"`ID: #{_clean_pill_text(tr_id)}`",
+      f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
+      f"`Θέση: {_clean_pill_text(place_val)}`",
+      f"`Τιμή: {_clean_pill_text(price_val)}€`",
+      f"`Κατάσταση: {_clean_pill_text(status_val)}`",
+  ]
+  if str(item_name).strip():
+    pills.append(f"`{_clean_pill_text(item_name)}`")
+  return f"{prefix} " + " ".join(pills)
+
+
+def _build_items_delivered_label(tr_id, c_name, phone_show, place_val, price_val, date_out, item_name):
+  pills = [
+      f"`ID: #{_clean_pill_text(tr_id)}`",
+      f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
+      f"`Θέση: {_clean_pill_text(place_val)}`",
+      f"`Τιμή: {_clean_pill_text(price_val)}€`",
+      f"`Παράδοση: {_clean_pill_text(date_out)}`",
+  ]
+  if str(item_name).strip():
+    pills.append(f"`{_clean_pill_text(item_name)}`")
+  return "✅ " + " ".join(pills)
 
 
 # --- ΒΟΗΘΗΤΙΚΗ ΣΥΝΑΡΤΗΣΗ ΓΙΑ ΑΣΦΑΛΗ ΑΝΑΓΝΩΣΗ ΤΙΜΩΝ ---
@@ -325,27 +372,11 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
 
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
 
-    is_etoimo = str(status_val).strip().lower() == "έτοιμο"
-    prefix_icon = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
-    expander_label = f"{prefix_icon} ID: #{tr_id} — {c_name} ({item_name})"
+    expander_label = _build_xalia_active_label(
+        tr_id, c_name, phone_show, code_val, place_val, price_val, status_val, item_name
+    )
 
     with st.expander(expander_label):
-      st.markdown(
-          _render_badges_html([
-              (f"<b>ID:</b> #{tr_id}", ""),
-              (f"👤 {c_name} ({phone_show})", ""),
-              (f"🏷️ <b>Barcode:</b> {code_val}", ""),
-              (f"📍 <b>Θέση:</b> {place_val}", ""),
-              (f"💶 <b>Τιμή:</b> {price_val}€", ""),
-              (
-                  f"📌 {status_val}",
-                  "imatio-badge-ready" if is_etoimo else "",
-              ),
-              (f" rug: {item_name}".replace(" rug: ", "🧶 "), ""),
-          ]),
-          unsafe_allow_html=True,
-      )
-
       col1, col2, col3, col4, col5 = st.columns(5)
 
       with col1:
@@ -521,28 +552,17 @@ def render_delivered_xalia_tab(df_xalia, df_customers, get_worksheet_fn):
     c_name = row.get("CustomerName", "Άγνωστος")
     code_val = str(row.get("Code", "-"))
     place_val = row.get("Place", row.get("Shelf", "-"))
-    status_val = row.get("Status", "-")
     item_name = row.get("ItName", "")
     phone_show = cust_phone_map.get(c_name, "-")
     date_out = row.get("DateOut", "-")
 
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
 
-    expander_label = f"✅ ID: #{tr_id} — {c_name} ({item_name})"
+    expander_label = _build_xalia_delivered_label(
+        tr_id, c_name, phone_show, code_val, price_val, date_out, item_name
+    )
 
     with st.expander(expander_label):
-      st.markdown(
-          _render_badges_html([
-              (f"<b>ID:</b> #{tr_id}", ""),
-              (f"👤 {c_name} ({phone_show})", ""),
-              (f"🏷️ <b>Barcode:</b> {code_val}", ""),
-              (f"💶 <b>Τιμή:</b> {price_val}€", ""),
-              (f"📅 <b>Παράδοση:</b> {date_out}", "imatio-badge-done"),
-              (f"🧶 {item_name}", ""),
-          ]),
-          unsafe_allow_html=True,
-      )
-
       col1, col2, col3, col4, col5 = st.columns(5)
 
       with col1:
@@ -836,26 +856,11 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
 
     curr_pr = parse_price_safe(row.get("TotalPrice", 0.0))
 
-    is_etoimo = str(status_val).strip().lower() == "έτοιμο"
-    prefix_icon = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
-    expander_label = f"{prefix_icon} ID: #{tr_id} — {c_name} ({item_name})"
+    expander_label = _build_items_active_label(
+        tr_id, c_name, phone_show, place_val, curr_pr, status_val, item_name
+    )
 
     with st.expander(expander_label):
-      st.markdown(
-          _render_badges_html([
-              (f"<b>ID:</b> #{tr_id}", ""),
-              (f"👤 {c_name} ({phone_show})", ""),
-              (f"📍 <b>Θέση:</b> {place_val}", ""),
-              (f"💶 <b>Τιμή:</b> {curr_pr}€", ""),
-              (
-                  f"📌 {status_val}",
-                  "imatio-badge-ready" if is_etoimo else "",
-              ),
-              (f"👕 {item_name}", ""),
-          ]),
-          unsafe_allow_html=True,
-      )
-
       col1, col2, col3 = st.columns(3)
 
       with col1:
@@ -1040,21 +1045,11 @@ def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
 
     curr_pr = parse_price_safe(row.get("TotalPrice", 0.0))
 
-    expander_label = f"✅ ID: #{tr_id} — {c_name} ({item_name})"
+    expander_label = _build_items_delivered_label(
+        tr_id, c_name, phone_show, place_val, curr_pr, date_out, item_name
+    )
 
     with st.expander(expander_label):
-      st.markdown(
-          _render_badges_html([
-              (f"<b>ID:</b> #{tr_id}", ""),
-              (f"👤 {c_name} ({phone_show})", ""),
-              (f"📍 <b>Θέση:</b> {place_val}", ""),
-              (f"💶 <b>Τιμή:</b> {curr_pr}€", ""),
-              (f"📅 <b>Παράδοση:</b> {date_out}", "imatio-badge-done"),
-              (f"👕 {item_name}", ""),
-          ]),
-          unsafe_allow_html=True,
-      )
-
       col1, col2, col3 = st.columns(3)
 
       with col1:

@@ -45,6 +45,14 @@ st.markdown(
             font-weight: 500 !important;
             white-space: nowrap !important;
         }
+        /* Κόκκινο pill όταν η τιμή είναι 0 (σε browsers που υποστηρίζουν :has) */
+        div[data-testid="stExpander"] summary code:has(span.imatio-zero-price),
+        div[data-testid="stExpander"] summary code[data-price-zero="true"] {
+            background-color: #5c1d24 !important;
+            border-color: #ef4444 !important;
+            color: #fee2e2 !important;
+            font-weight: 700 !important;
+        }
     </style>
 """,
     unsafe_allow_html=True,
@@ -55,7 +63,27 @@ def _clean_pill_text(val):
   return str(val).replace("`", "").strip()
 
 
-def _build_xalia_active_label(tr_id, c_name, phone_show, code_val, place_val, price_val, status_val, item_name):
+def _price_pill(price_val):
+  clean_p = _clean_pill_text(price_val)
+  try:
+    is_zero = float(price_val) == 0.0
+  except Exception:
+    is_zero = clean_p in ("0", "0.0", "0.00")
+  if is_zero:
+    return f"`🔴 Τιμή: {clean_p}€`"
+  return f"`Τιμή: {clean_p}€`"
+
+
+def _build_xalia_active_label(
+    tr_id,
+    c_name,
+    phone_show,
+    code_val,
+    place_val,
+    price_val,
+    status_val,
+    item_name,
+):
   is_etoimo = str(status_val).strip().lower() == "έτοιμο"
   prefix = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
   pills = [
@@ -63,7 +91,7 @@ def _build_xalia_active_label(tr_id, c_name, phone_show, code_val, place_val, pr
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
       f"`Barcode: {_clean_pill_text(code_val)}`",
       f"`Θέση: {_clean_pill_text(place_val)}`",
-      f"`Τιμή: {_clean_pill_text(price_val)}€`",
+      _price_pill(price_val),
       f"`Κατάσταση: {_clean_pill_text(status_val)}`",
   ]
   if str(item_name).strip():
@@ -71,12 +99,14 @@ def _build_xalia_active_label(tr_id, c_name, phone_show, code_val, place_val, pr
   return f"{prefix} " + " ".join(pills)
 
 
-def _build_xalia_delivered_label(tr_id, c_name, phone_show, code_val, price_val, date_out, item_name):
+def _build_xalia_delivered_label(
+    tr_id, c_name, phone_show, code_val, price_val, date_out, item_name
+):
   pills = [
       f"`ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
       f"`Barcode: {_clean_pill_text(code_val)}`",
-      f"`Τιμή: {_clean_pill_text(price_val)}€`",
+      _price_pill(price_val),
       f"`Παράδοση: {_clean_pill_text(date_out)}`",
   ]
   if str(item_name).strip():
@@ -84,14 +114,16 @@ def _build_xalia_delivered_label(tr_id, c_name, phone_show, code_val, price_val,
   return "✅ " + " ".join(pills)
 
 
-def _build_items_active_label(tr_id, c_name, phone_show, place_val, price_val, status_val, item_name):
+def _build_items_active_label(
+    tr_id, c_name, phone_show, place_val, price_val, status_val, item_name
+):
   is_etoimo = str(status_val).strip().lower() == "έτοιμο"
   prefix = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
   pills = [
       f"`ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
       f"`Θέση: {_clean_pill_text(place_val)}`",
-      f"`Τιμή: {_clean_pill_text(price_val)}€`",
+      _price_pill(price_val),
       f"`Κατάσταση: {_clean_pill_text(status_val)}`",
   ]
   if str(item_name).strip():
@@ -99,12 +131,14 @@ def _build_items_active_label(tr_id, c_name, phone_show, place_val, price_val, s
   return f"{prefix} " + " ".join(pills)
 
 
-def _build_items_delivered_label(tr_id, c_name, phone_show, place_val, price_val, date_out, item_name):
+def _build_items_delivered_label(
+    tr_id, c_name, phone_show, place_val, price_val, date_out, item_name
+):
   pills = [
       f"`ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
       f"`Θέση: {_clean_pill_text(place_val)}`",
-      f"`Τιμή: {_clean_pill_text(price_val)}€`",
+      _price_pill(price_val),
       f"`Παράδοση: {_clean_pill_text(date_out)}`",
   ]
   if str(item_name).strip():
@@ -373,7 +407,14 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
 
     expander_label = _build_xalia_active_label(
-        tr_id, c_name, phone_show, code_val, place_val, price_val, status_val, item_name
+        tr_id,
+        c_name,
+        phone_show,
+        code_val,
+        place_val,
+        price_val,
+        status_val,
+        item_name,
     )
 
     with st.expander(expander_label):

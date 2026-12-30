@@ -127,6 +127,66 @@ def _build_price_m2_map(df_items):
   return price_map
 
 
+def _get_row_price_m2(row, default_pm2):
+  for col in ("Price m2", "Price_m2", "PriceM2", "UnitPrice", "PricePerSqm"):
+    if col in row and pd.notnull(row[col]) and str(row[col]).strip() != "":
+      val = parse_price_safe(row[col])
+      if val > 0:
+        return val
+  return float(default_pm2)
+
+
+def _save_xalia_row(
+    ws,
+    sheet_row,
+    new_len,
+    new_hei,
+    m2_val,
+    new_pm2,
+    new_place,
+    new_price,
+    new_st,
+    is_delivered_tab=False,
+):
+  cols = [str(c).strip() for c in ws.row_values(1)]
+  col_map = {c.lower(): i + 1 for i, c in enumerate(cols)}
+
+  if "length" in col_map:
+    ws.update_cell(sheet_row, col_map["length"], new_len)
+  if "height" in col_map:
+    ws.update_cell(sheet_row, col_map["height"], new_hei)
+  if "m2" in col_map:
+    ws.update_cell(sheet_row, col_map["m2"], m2_val)
+
+  pm2_col_idx = (
+      col_map.get("price m2")
+      or col_map.get("price_m2")
+      or col_map.get("pricem2")
+      or col_map.get("unitprice")
+  )
+  if pm2_col_idx:
+    ws.update_cell(sheet_row, pm2_col_idx, float(new_pm2))
+
+  place_col_idx = col_map.get("place") or col_map.get("shelf")
+  if place_col_idx:
+    ws.update_cell(sheet_row, place_col_idx, new_place)
+
+  if "totalprice" in col_map:
+    ws.update_cell(sheet_row, col_map["totalprice"], float(new_price))
+
+  if "status" in col_map:
+    ws.update_cell(sheet_row, col_map["status"], new_st)
+    if "dateout" in col_map:
+      if not is_delivered_tab and new_st == "Παραδόθηκε":
+        ws.update_cell(
+            sheet_row,
+            col_map["dateout"],
+            datetime.now().strftime("%Y-%m-%d %H:%M"),
+        )
+      elif is_delivered_tab and new_st != "Παραδόθηκε":
+        ws.update_cell(sheet_row, col_map["dateout"], "")
+
+
 def _build_xalia_active_label(
     tr_id,
     c_name,
@@ -235,16 +295,16 @@ def _render_xalia_dims_and_price_inputs(
     row,
     place_val,
     price_val,
-    default_price_m2,
+    init_price_m2,
     key_prefix,
     idx,
     tr_id,
 ):
-  len_key = f"{key_prefix}len_{tr_id}_{idx}"
-  hei_key = f"{key_prefix}hei_{tr_id}_{idx}"
-  pm2_key = f"{key_prefix}pm2_{tr_id}_{idx}"
-  prc_key = f"{key_prefix}prc_{tr_id}_{idx}"
-  m2_view_key = f"{key_prefix}m2_view_{tr_id}_{idx}"
+  len_key = f"{key_prefix}len_{tr_id}"
+  hei_key = f"{key_prefix}hei_{tr_id}"
+  pm2_key = f"{key_prefix}pm2_{tr_id}"
+  prc_key = f"{key_prefix}prc_{tr_id}"
+  m2_view_key = f"{key_prefix}m2_view_{tr_id}"
 
   init_len = _parse_dim_safe(row.get("Length", ""))
   init_hei = _parse_dim_safe(row.get("Height", ""))
@@ -255,7 +315,7 @@ def _render_xalia_dims_and_price_inputs(
   if hei_key not in st.session_state:
     st.session_state[hei_key] = init_hei
   if pm2_key not in st.session_state:
-    st.session_state[pm2_key] = float(default_price_m2)
+    st.session_state[pm2_key] = float(init_price_m2)
   if prc_key not in st.session_state:
     st.session_state[prc_key] = float(price_val)
   if m2_view_key not in st.session_state:
@@ -317,7 +377,7 @@ def _render_xalia_dims_and_price_inputs(
   col_plc, col_st = st.columns([1.3, 1])
   with col_plc:
     new_place = st.text_input(
-        "Θέση", value=str(place_val), key=f"{key_prefix}plc_{tr_id}_{idx}"
+        "Θέση", value=str(place_val), key=f"{key_prefix}plc_{tr_id}"
     )
   with col_st:
     curr_st = row.get("Status", STATUS_OPTIONS[0])
@@ -327,7 +387,7 @@ def _render_xalia_dims_and_price_inputs(
         index=STATUS_OPTIONS.index(curr_st)
         if curr_st in STATUS_OPTIONS
         else 0,
-        key=f"{key_prefix}st_x_{tr_id}_{idx}",
+        key=f"{key_prefix}st_x_{tr_id}",
     )
 
   return str(new_len), str(new_hei), m2_after, new_pm2, new_place, new_price, new_st
@@ -572,6 +632,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
 
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
     default_pm2 = price_m2_map.get(item_name.lower(), 0.0)
+    init_pm2 = _get_row_price_m2(row, default_pm2)
 
     expander_label = _build_xalia_active_label(
         tr_id,
@@ -590,7 +651,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
               row=row,
               place_val=place_val,
               price_val=price_val,
-              default_price_m2=default_pm2,
+              init_price_m2=init_pm2,
               key_prefix="",
               idx=idx,
               tr_id=tr_id,
@@ -606,34 +667,19 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
         try:
           id_col = [str(x) for x in ws.col_values(1)]
           sheet_row = id_col.index(tr_id) + 1 if tr_id in id_col else idx + 2
-          cols = df_xalia.columns.tolist()
 
-          if "Length" in cols:
-            ws.update_cell(sheet_row, cols.index("Length") + 1, new_len)
-          if "Height" in cols:
-            ws.update_cell(sheet_row, cols.index("Height") + 1, new_hei)
-          if "m2" in cols:
-            ws.update_cell(sheet_row, cols.index("m2") + 1, m2_val)
-          elif "M2" in cols:
-            ws.update_cell(sheet_row, cols.index("M2") + 1, m2_val)
-
-          place_col_name = (
-              "Place" if "Place" in cols else ("Shelf" if "Shelf" in cols else None)
+          _save_xalia_row(
+              ws=ws,
+              sheet_row=sheet_row,
+              new_len=new_len,
+              new_hei=new_hei,
+              m2_val=m2_val,
+              new_pm2=new_pm2,
+              new_place=new_place,
+              new_price=new_price,
+              new_st=new_st,
+              is_delivered_tab=False,
           )
-          if place_col_name:
-            ws.update_cell(
-                sheet_row, cols.index(place_col_name) + 1, new_place
-            )
-          if "TotalPrice" in cols:
-            ws.update_cell(sheet_row, cols.index("TotalPrice") + 1, new_price)
-          if "Status" in cols:
-            ws.update_cell(sheet_row, cols.index("Status") + 1, new_st)
-            if new_st == "Παραδόθηκε" and "DateOut" in cols:
-              ws.update_cell(
-                  sheet_row,
-                  cols.index("DateOut") + 1,
-                  datetime.now().strftime("%Y-%m-%d %H:%M"),
-              )
 
           st.session_state["df_tr_xalia"] = pd.DataFrame(ws.get_all_records())
           st.success("✅ Επιτυχής ενημέρωση!")
@@ -757,6 +803,7 @@ def render_delivered_xalia_tab(
 
     price_val = parse_price_safe(row.get("TotalPrice", 0.0))
     default_pm2 = price_m2_map.get(item_name.lower(), 0.0)
+    init_pm2 = _get_row_price_m2(row, default_pm2)
 
     expander_label = _build_xalia_delivered_label(
         tr_id, c_name, phone_show, code_val, price_val, date_out, item_name
@@ -768,7 +815,7 @@ def render_delivered_xalia_tab(
               row=row,
               place_val=place_val,
               price_val=price_val,
-              default_price_m2=default_pm2,
+              init_price_m2=init_pm2,
               key_prefix="d_",
               idx=idx,
               tr_id=tr_id,
@@ -784,30 +831,19 @@ def render_delivered_xalia_tab(
         try:
           id_col = [str(x) for x in ws.col_values(1)]
           sheet_row = id_col.index(tr_id) + 1 if tr_id in id_col else idx + 2
-          cols = df_xalia.columns.tolist()
 
-          if "Length" in cols:
-            ws.update_cell(sheet_row, cols.index("Length") + 1, new_len)
-          if "Height" in cols:
-            ws.update_cell(sheet_row, cols.index("Height") + 1, new_hei)
-          if "m2" in cols:
-            ws.update_cell(sheet_row, cols.index("m2") + 1, m2_val)
-          elif "M2" in cols:
-            ws.update_cell(sheet_row, cols.index("M2") + 1, m2_val)
-
-          place_col_name = (
-              "Place" if "Place" in cols else ("Shelf" if "Shelf" in cols else None)
+          _save_xalia_row(
+              ws=ws,
+              sheet_row=sheet_row,
+              new_len=new_len,
+              new_hei=new_hei,
+              m2_val=m2_val,
+              new_pm2=new_pm2,
+              new_place=new_place,
+              new_price=new_price,
+              new_st=new_st,
+              is_delivered_tab=True,
           )
-          if place_col_name:
-            ws.update_cell(
-                sheet_row, cols.index(place_col_name) + 1, new_place
-            )
-          if "TotalPrice" in cols:
-            ws.update_cell(sheet_row, cols.index("TotalPrice") + 1, new_price)
-          if "Status" in cols:
-            ws.update_cell(sheet_row, cols.index("Status") + 1, new_st)
-            if new_st != "Παραδόθηκε" and "DateOut" in cols:
-              ws.update_cell(sheet_row, cols.index("DateOut") + 1, "")
 
           st.session_state["df_tr_xalia"] = pd.DataFrame(ws.get_all_records())
           st.success("✅ Επιτυχής ενημέρωση!")

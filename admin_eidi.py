@@ -10,7 +10,7 @@ STATUS_OPTIONS = [
     "Παραδόθηκε",
 ]
 
-# --- CSS GIA TA KOUMPIA & TA KOUTAKIA STIN KEFALIDA TOU EXPANDER ---
+# --- CSS ΓΙΑ ΤΑ ΚΟΥΜΠΙΑ & ΤΑ ΚΟΥΤΑΚΙΑ ΣΤΗΝ ΚΕΦΑΛΙΔΑ ΤΟΥ EXPANDER ---
 st.markdown(
     """
     <style>
@@ -115,7 +115,6 @@ def _build_price_m2_map(df_items):
       None,
   )
   if not price_col and len(df_it.columns) >= 4:
-    # Stili D sto Excel (0-based index 3)
     price_col = df_it.columns[3]
 
   if not price_col:
@@ -200,7 +199,7 @@ def _build_items_delivered_label(
   return "✅ " + " ".join(pills)
 
 
-# --- VOI8ITIKI SYNARTISI GIA ASFALI ANAGNOSI TIMON ---
+# --- ΒΟΗΘΗΤΙΚΗ ΣΥΝΑΡΤΗΣΗ ΓΙΑ ΑΣΦΑΛΗ ΑΝΑΓΝΩΣΗ ΤΙΜΩΝ ---
 def parse_price_safe(val):
   if pd.isna(val) or val == "" or val is None:
     return 0.0
@@ -220,6 +219,18 @@ def parse_price_safe(val):
     return 0.0
 
 
+def _sync_xalia_calc(len_key, hei_key, pm2_key, prc_key, m2_view_key):
+  l_val = _parse_dim_safe(st.session_state.get(len_key, 0.0))
+  h_val = _parse_dim_safe(st.session_state.get(hei_key, 0.0))
+  pm2_val = parse_price_safe(st.session_state.get(pm2_key, 0.0))
+
+  m2_val = round(l_val * h_val, 2)
+  st.session_state[m2_view_key] = f"{m2_val:.2f}"
+
+  if l_val > 0 and h_val > 0 and pm2_val > 0:
+    st.session_state[prc_key] = round(m2_val * pm2_val, 2)
+
+
 def _render_xalia_dims_and_price_inputs(
     row,
     place_val,
@@ -233,10 +244,11 @@ def _render_xalia_dims_and_price_inputs(
   hei_key = f"{key_prefix}hei_{tr_id}_{idx}"
   pm2_key = f"{key_prefix}pm2_{tr_id}_{idx}"
   prc_key = f"{key_prefix}prc_{tr_id}_{idx}"
-  snap_key = f"{key_prefix}snap_{tr_id}_{idx}"
+  m2_view_key = f"{key_prefix}m2_view_{tr_id}_{idx}"
 
   init_len = _parse_dim_safe(row.get("Length", ""))
   init_hei = _parse_dim_safe(row.get("Height", ""))
+  init_m2 = round(init_len * init_hei, 2)
 
   if len_key not in st.session_state:
     st.session_state[len_key] = init_len
@@ -246,25 +258,12 @@ def _render_xalia_dims_and_price_inputs(
     st.session_state[pm2_key] = float(default_price_m2)
   if prc_key not in st.session_state:
     st.session_state[prc_key] = float(price_val)
+  if m2_view_key not in st.session_state:
+    st.session_state[m2_view_key] = f"{init_m2:.2f}"
 
-  curr_len = _parse_dim_safe(st.session_state[len_key])
-  curr_hei = _parse_dim_safe(st.session_state[hei_key])
-  curr_pm2 = parse_price_safe(st.session_state[pm2_key])
-
-  prev_snap = st.session_state.get(snap_key)
-  curr_snap = (round(curr_len, 4), round(curr_hei, 4), round(curr_pm2, 4))
-
-  if prev_snap is None:
-    st.session_state[snap_key] = curr_snap
-  elif curr_snap != prev_snap:
-    st.session_state[snap_key] = curr_snap
-    if curr_len > 0 and curr_hei > 0 and curr_pm2 > 0:
-      st.session_state[prc_key] = round(curr_len * curr_hei * curr_pm2, 2)
-
-  m2_val = round(
-      _parse_dim_safe(st.session_state[len_key])
-      * _parse_dim_safe(st.session_state[hei_key]),
-      2,
+  cb_kwargs = dict(
+      on_change=_sync_xalia_calc,
+      args=(len_key, hei_key, pm2_key, prc_key, m2_view_key),
   )
 
   c_len, c_hei, c_m2, c_pm2, c_prc = st.columns([1, 1, 0.9, 1, 1.1])
@@ -275,6 +274,7 @@ def _render_xalia_dims_and_price_inputs(
         step=0.05,
         format="%.2f",
         key=len_key,
+        **cb_kwargs,
     )
   with c_hei:
     new_hei = st.number_input(
@@ -283,13 +283,13 @@ def _render_xalia_dims_and_price_inputs(
         step=0.05,
         format="%.2f",
         key=hei_key,
+        **cb_kwargs,
     )
   with c_m2:
     st.text_input(
         "Σύνολο m²",
-        value=f"{m2_val:.2f}",
         disabled=True,
-        key=f"{key_prefix}m2_view_{tr_id}_{idx}",
+        key=m2_view_key,
     )
   with c_pm2:
     new_pm2 = st.number_input(
@@ -298,6 +298,7 @@ def _render_xalia_dims_and_price_inputs(
         step=0.5,
         format="%.2f",
         key=pm2_key,
+        **cb_kwargs,
     )
   with c_prc:
     new_price = st.number_input(
@@ -308,17 +309,10 @@ def _render_xalia_dims_and_price_inputs(
         key=prc_key,
     )
 
-  # Epanaypologismos m2 meta tis treis nees times (gia apothikeusi)
   m2_after = round(float(new_len) * float(new_hei), 2)
-  if (round(float(new_len), 4), round(float(new_hei), 4), round(float(new_pm2), 4)) != st.session_state.get(snap_key):
-    st.session_state[snap_key] = (
-        round(float(new_len), 4),
-        round(float(new_hei), 4),
-        round(float(new_pm2), 4),
-    )
-    if float(new_len) > 0 and float(new_hei) > 0 and float(new_pm2) > 0:
-      new_price = round(float(new_len) * float(new_hei) * float(new_pm2), 2)
-      st.session_state[prc_key] = new_price
+  expected_view = f"{m2_after:.2f}"
+  if st.session_state.get(m2_view_key) != expected_view:
+    st.session_state[m2_view_key] = expected_view
 
   col_plc, col_st = st.columns([1.3, 1])
   with col_plc:
@@ -339,7 +333,7 @@ def _render_xalia_dims_and_price_inputs(
   return str(new_len), str(new_hei), m2_after, new_pm2, new_place, new_price, new_st
 
 
-# --- 1. TROPOPOIISI XALION (TrXalia - Energes + Filtra) ---
+# --- 1. ΤΡΟΠΟΠΟΙΗΣΗ ΧΑΛΙΩΝ (TrXalia - Ενεργές + Φίλτρα) ---
 def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
@@ -453,7 +447,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       key="search_xalia_selectbox",
   )
 
-  # --- FILTRA: TIMI / IMEROMINIA PARALAVIS / KATASTASI ---
+  # --- ΦΙΛΤΡΑ: ΤΙΜΗ / ΗΜΕΡΟΜΗΝΙΑ ΠΑΡΑΛΑΒΗΣ / ΚΑΤΑΣΤΑΣΗ ---
   col_f1, col_f2, col_f3 = st.columns(3)
 
   with col_f1:
@@ -648,7 +642,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 1B. PARADOMENA XALIA ---
+# --- 1Β. ΠΑΡΑΔΟΜΕΝΑ ΧΑΛΙΑ ---
 def render_delivered_xalia_tab(
     df_xalia, df_customers, get_worksheet_fn, df_items=None
 ):
@@ -822,7 +816,7 @@ def render_delivered_xalia_tab(
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 2. TROPOPOIISI ROUXON / EIDON (TrItems - Energes + Filtra) ---
+# --- 2. ΤΡΟΠΟΠΟΙΗΣΗ ΡΟΥΧΩΝ / ΕΙΔΩΝ (TrItems - Ενεργές + Φίλτρα) ---
 def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
@@ -1102,7 +1096,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 2B. PARADOMENA ROUXA ---
+# --- 2Β. ΠΑΡΑΔΟΜΕΝΑ ΡΟΥΧΑ ---
 def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
@@ -1287,7 +1281,7 @@ def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 3. KATAXORISI ROUXON / EIDON ---
+# --- 3. ΚΑΤΑΧΩΡΗΣΗ ΡΟΥΧΩΝ / ΕΙΔΩΝ ---
 def render_item_loading_tab(df_customers, df_items, get_worksheet_fn):
   if df_customers.empty:
     st.warning("⚠️ Δεν βρέθηκαν πελάτες.")

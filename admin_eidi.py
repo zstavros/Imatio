@@ -15,31 +15,36 @@ PAGE_SIZE = 30
 
 
 def inject_imatio_styles():
-  """Εφαρμόζει το CSS των κουμπιών και των pills στην κεφαλίδα των expanders."""
+  """Εφαρμόζει compact CSS για κουμπιά, μπάρα σελίδας και 2-γραμμες pills."""
   st.markdown(
       """
       <style id="imatio-pill-styles">
           .stButton > button {
               background-color: #36456b !important;
               color: #ffffff !important;
-              border-radius: 8px !important;
+              border-radius: 7px !important;
               border: none !important;
               font-weight: 500 !important;
-              height: 42px !important;
+              height: 34px !important;
+              min-height: 34px !important;
+              padding: 0 12px !important;
+              font-size: 13px !important;
           }
           .stButton > button:hover {
               background-color: #28334f !important;
           }
           div[data-testid="stExpander"] {
-              margin-bottom: 6px !important;
+              margin-bottom: 5px !important;
           }
           div[data-testid="stExpander"] summary {
               display: flex !important;
-              align-items: center !important;
-              flex-wrap: wrap !important;
-              gap: 6px !important;
-              padding-top: 8px !important;
-              padding-bottom: 8px !important;
+              align-items: flex-start !important;
+              padding-top: 7px !important;
+              padding-bottom: 7px !important;
+          }
+          div[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p {
+              line-height: 1.65 !important;
+              margin: 0 !important;
           }
           div[data-testid="stExpander"] summary code,
           div[data-testid="stExpander"] summary span code,
@@ -47,24 +52,14 @@ def inject_imatio_styles():
               background: #3b4663 !important;
               background-color: #3b4663 !important;
               color: #f8fafc !important;
-              border: 1.5px solid #93c5fd !important;
-              outline: 1px solid rgba(147, 197, 253, 0.32) !important;
+              border: 1px solid #93c5fd !important;
               border-radius: 999px !important;
-              padding: 3px 10px !important;
+              padding: 2px 8px !important;
               margin: 1px 2px !important;
               font-family: inherit !important;
-              font-size: 12px !important;
+              font-size: 11.5px !important;
               font-weight: 600 !important;
               white-space: nowrap !important;
-              box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
-          }
-          div[data-testid="stExpander"] summary code[data-price-zero="true"],
-          div[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] code[data-price-zero="true"] {
-              background: #5c1d24 !important;
-              background-color: #5c1d24 !important;
-              border: 1.5px solid #ef4444 !important;
-              outline: 1px solid rgba(239, 68, 68, 0.45) !important;
-              color: #fee2e2 !important;
           }
       </style>
       """,
@@ -89,8 +84,8 @@ def _price_pill(price_val):
   except Exception:
     is_zero = clean_p in ("0", "0.0", "0.00")
   if is_zero:
-    return f"`🔴 Τιμή: {clean_p}€`"
-  return f"`Τιμή: {clean_p}€`"
+    return f"`🔴 {clean_p}€`"
+  return f"`{clean_p}€`"
 
 
 def _parse_dim_safe(val):
@@ -134,10 +129,10 @@ def _paginate_df(df, page_size=PAGE_SIZE, key_prefix=""):
   start_idx = (current_page - 1) * page_size
   end_idx = min(start_idx + page_size, total)
 
-  c_info, c_prev, c_sel, c_next = st.columns([2.2, 1, 1.2, 1])
+  c_info, c_prev, c_sel, c_next = st.columns([3.4, 0.85, 0.75, 0.85])
   with c_info:
-    st.write(
-        f"Βρέθηκαν **{total}** εγγραφές — Εμφάνιση **{start_idx + 1}–{end_idx}**"
+    st.markdown(
+        f"**{total}** εγγραφές · **{start_idx + 1}–{end_idx}**"
     )
   with c_prev:
     if st.button(
@@ -292,65 +287,66 @@ def _build_xalia_active_label(
     item_name,
 ):
   is_etoimo = str(status_val).strip().lower() == "έτοιμο"
-  prefix = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
-  pills = [
-      f"`ID: #{_clean_pill_text(tr_id)}`",
+  prefix = "🔵" if is_etoimo else "📌"
+  line1 = " ".join([
+      f"{prefix} `#{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
-      f"`Barcode: {_clean_pill_text(code_val)}`",
-      f"`Θέση: {_clean_pill_text(place_val)}`",
-      _price_pill(price_val),
-      f"`Κατάσταση: {_clean_pill_text(status_val)}`",
-  ]
+      f"`BC: {_clean_pill_text(code_val)}`",
+  ])
+  line2_parts = [f"`Θ: {_clean_pill_text(place_val)}`"]
   if str(item_name).strip():
-    pills.append(f"`{_clean_pill_text(item_name)}`")
-  return f"{prefix} " + " ".join(pills)
+    line2_parts.append(f"`{_clean_pill_text(item_name)}`")
+  line2_parts.append(_price_pill(price_val))
+  line2_parts.append(f"`{_clean_pill_text(status_val)}`")
+  return f"{line1}  \n{' '.join(line2_parts)}"
 
 
 def _build_xalia_delivered_label(
     tr_id, c_name, phone_show, code_val, price_val, date_out, item_name
 ):
-  pills = [
-      f"`ID: #{_clean_pill_text(tr_id)}`",
+  line1 = " ".join([
+      f"✅ `#{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
-      f"`Barcode: {_clean_pill_text(code_val)}`",
-      _price_pill(price_val),
-      f"`Παράδοση: {_clean_pill_text(date_out)}`",
-  ]
+      f"`BC: {_clean_pill_text(code_val)}`",
+  ])
+  line2_parts = []
   if str(item_name).strip():
-    pills.append(f"`{_clean_pill_text(item_name)}`")
-  return "✅ " + " ".join(pills)
+    line2_parts.append(f"`{_clean_pill_text(item_name)}`")
+  line2_parts.append(_price_pill(price_val))
+  line2_parts.append(f"`Παράδοση: {_clean_pill_text(date_out)}`")
+  return f"{line1}  \n{' '.join(line2_parts)}"
 
 
 def _build_items_active_label(
     tr_id, c_name, phone_show, place_val, price_val, status_val, item_name
 ):
   is_etoimo = str(status_val).strip().lower() == "έτοιμο"
-  prefix = "🔵 [ΕΤΟΙΜΟ]" if is_etoimo else "📌"
-  pills = [
-      f"`ID: #{_clean_pill_text(tr_id)}`",
+  prefix = "🔵" if is_etoimo else "📌"
+  line1 = " ".join([
+      f"{prefix} `#{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
-      f"`Θέση: {_clean_pill_text(place_val)}`",
-      _price_pill(price_val),
-      f"`Κατάσταση: {_clean_pill_text(status_val)}`",
-  ]
+  ])
+  line2_parts = [f"`Θ: {_clean_pill_text(place_val)}`"]
   if str(item_name).strip():
-    pills.append(f"`{_clean_pill_text(item_name)}`")
-  return f"{prefix} " + " ".join(pills)
+    line2_parts.append(f"`{_clean_pill_text(item_name)}`")
+  line2_parts.append(_price_pill(price_val))
+  line2_parts.append(f"`{_clean_pill_text(status_val)}`")
+  return f"{line1}  \n{' '.join(line2_parts)}"
 
 
 def _build_items_delivered_label(
     tr_id, c_name, phone_show, place_val, price_val, date_out, item_name
 ):
-  pills = [
-      f"`ID: #{_clean_pill_text(tr_id)}`",
+  line1 = " ".join([
+      f"✅ `#{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
-      f"`Θέση: {_clean_pill_text(place_val)}`",
-      _price_pill(price_val),
-      f"`Παράδοση: {_clean_pill_text(date_out)}`",
-  ]
+  ])
+  line2_parts = [f"`Θ: {_clean_pill_text(place_val)}`"]
   if str(item_name).strip():
-    pills.append(f"`{_clean_pill_text(item_name)}`")
-  return "✅ " + " ".join(pills)
+    line2_parts.append(f"`{_clean_pill_text(item_name)}`")
+  line2_parts.append(_price_pill(price_val))
+  line2_parts.append(f"`Παράδοση: {_clean_pill_text(date_out)}`")
+  return f"{line1}  \n{' '.join(line2_parts)}"
 
 
 # --- ΒΟΗΘΗΤΙΚΗ ΣΥΝΑΡΤΗΣΗ ΓΙΑ ΑΣΦΑΛΗ ΑΝΑΓΝΩΣΗ ΤΙΜΩΝ ---
@@ -491,7 +487,7 @@ def _build_cust_phone_map(df_customers):
   if df_customers is None or df_customers.empty:
     return cust_phone_map
   df_cust_copy = df_customers.copy()
-  df_cust_copy.columns = df_cust_copy.columns.str.strip()
+  df_cust_copy.columns = [str(c).strip() for c in df_cust_copy.columns]
   c_name_col = next(
       (c for c in ["CuName", "Name", "CustomerName"] if c in df_cust_copy.columns),
       None,
@@ -523,7 +519,7 @@ def _build_cust_phone_map(df_customers):
 def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
   inject_imatio_styles()
 
-  col_nav, col_space = st.columns([1, 2])
+  col_nav, _ = st.columns([1, 3])
   with col_nav:
     if st.button("🏠 ΑΡΧΙΚΗ", key="back_home_xalia", use_container_width=True):
       st.session_state["active_subview"] = "menu"
@@ -541,7 +537,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
 
   if df_items is not None and not df_items.empty:
     df_items_copy = df_items.copy()
-    df_items_copy.columns = df_items_copy.columns.str.strip()
+    df_items_copy.columns = [str(c).strip() for c in df_items_copy.columns]
     col_name_key = next(
         (ik for ik in ["ItName", "Name", "ItemName"] if ik in df_items_copy.columns),
         None,
@@ -775,7 +771,7 @@ def render_delivered_xalia_tab(
 ):
   inject_imatio_styles()
 
-  col_nav, col_space = st.columns([1, 2])
+  col_nav, _ = st.columns([1, 3])
   with col_nav:
     if st.button(
         "🏠 ΑΡΧΙΚΗ", key="back_home_del_xalia", use_container_width=True
@@ -897,7 +893,7 @@ def render_delivered_xalia_tab(
 def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   inject_imatio_styles()
 
-  col_nav, col_space = st.columns([1, 2])
+  col_nav, _ = st.columns([1, 3])
   with col_nav:
     if st.button("🏠 ΑΡΧΙΚΗ", key="back_home_items", use_container_width=True):
       st.session_state["active_subview"] = "menu"
@@ -917,7 +913,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
     st.info("Δεν βρέθηκαν εγγραφές στα Ρούχα.")
     return
 
-  df_items_trans.columns = df_items_trans.columns.str.strip()
+  df_items_trans.columns = [str(c).strip() for c in df_items_trans.columns]
 
   if "Status" in df_items_trans.columns:
     df_active = df_items_trans[
@@ -1133,7 +1129,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
 def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   inject_imatio_styles()
 
-  col_nav, col_space = st.columns([1, 2])
+  col_nav, _ = st.columns([1, 3])
   with col_nav:
     if st.button(
         "🏠 ΑΡΧΙΚΗ", key="back_home_del_items", use_container_width=True
@@ -1155,7 +1151,7 @@ def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
     st.info("Δεν βρέθηκαν εγγραφές στα Ρούχα.")
     return
 
-  df_items_trans.columns = df_items_trans.columns.str.strip()
+  df_items_trans.columns = [str(c).strip() for c in df_items_trans.columns]
 
   if "Status" in df_items_trans.columns:
     df_delivered = df_items_trans[
@@ -1288,7 +1284,7 @@ def render_item_loading_tab(df_customers, df_items, get_worksheet_fn):
 
   item_choices = ["-- Επιλέξτε Είδος --"]
   if not df_items.empty:
-    df_items.columns = df_items.columns.str.strip()
+    df_items.columns = [str(c).strip() for c in df_items.columns]
     col_name_key = next(
         (ik for ik in ["ItName", "Name", "ItemName"] if ik in df_items.columns),
         None,

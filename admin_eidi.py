@@ -13,55 +13,73 @@ STATUS_OPTIONS = [
 
 PAGE_SIZE = 30
 
-# --- CSS ΓΙΑ ΤΑ ΚΟΥΜΠΙΑ & ΤΑ ΚΟΥΤΑΚΙΑ ΣΤΗΝ ΚΕΦΑΛΙΔΑ ΤΟΥ EXPANDER ---
-st.markdown(
-    """
-    <style>
-        .stButton > button {
-            background-color: #36456b !important;
-            color: #ffffff !important;
-            border-radius: 8px !important;
-            border: none !important;
-            font-weight: 500 !important;
-            height: 42px !important;
-        }
-        .stButton > button:hover {
-            background-color: #28334f !important;
-        }
-        div[data-testid="stExpander"] summary {
-            display: flex !important;
-            align-items: center !important;
-            flex-wrap: wrap !important;
-            gap: 8px !important;
-            padding-top: 10px !important;
-            padding-bottom: 10px !important;
-        }
-        div[data-testid="stExpander"] summary code,
-        div[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] code {
-            background-color: #3b4663 !important;
-            color: #f8fafc !important;
-            border: 1.5px solid #93c5fd !important;
-            outline: 1px solid rgba(147, 197, 253, 0.35) !important;
-            border-radius: 999px !important;
-            padding: 4px 11px !important;
-            margin: 2px 3px !important;
-            font-family: inherit !important;
-            font-size: 12.5px !important;
-            font-weight: 600 !important;
-            white-space: nowrap !important;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
-        }
-        div[data-testid="stExpander"] summary code[data-price-zero="true"],
-        div[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] code[data-price-zero="true"] {
-            background-color: #5c1d24 !important;
-            border: 1.5px solid #ef4444 !important;
-            outline: 1px solid rgba(239, 68, 68, 0.45) !important;
-            color: #fee2e2 !important;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+
+def inject_imatio_styles(force=False):
+  """Εφαρμόζει το CSS των κουμπιών και των pills στην κεφαλίδα των expanders."""
+  if not force and st.session_state.get("_imatio_styles_injected"):
+    return
+  st.session_state["_imatio_styles_injected"] = True
+  st.markdown(
+      """
+      <style id="imatio-pill-styles">
+          .stButton > button {
+              background-color: #36456b !important;
+              color: #ffffff !important;
+              border-radius: 8px !important;
+              border: none !important;
+              font-weight: 500 !important;
+              height: 42px !important;
+          }
+          .stButton > button:hover {
+              background-color: #28334f !important;
+          }
+          div[data-testid="stExpander"] {
+              margin-bottom: 6px !important;
+          }
+          div[data-testid="stExpander"] summary {
+              display: flex !important;
+              align-items: center !important;
+              flex-wrap: wrap !important;
+              gap: 6px !important;
+              padding-top: 8px !important;
+              padding-bottom: 8px !important;
+          }
+          div[data-testid="stExpander"] summary code,
+          div[data-testid="stExpander"] summary span code,
+          div[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] code {
+              background: #3b4663 !important;
+              background-color: #3b4663 !important;
+              color: #f8fafc !important;
+              border: 1.5px solid #93c5fd !important;
+              outline: 1px solid rgba(147, 197, 253, 0.32) !important;
+              border-radius: 999px !important;
+              padding: 3px 10px !important;
+              margin: 1px 2px !important;
+              font-family: inherit !important;
+              font-size: 12px !important;
+              font-weight: 600 !important;
+              white-space: nowrap !important;
+              box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+          }
+          div[data-testid="stExpander"] summary code[data-price-zero="true"],
+          div[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] code[data-price-zero="true"] {
+              background: #5c1d24 !important;
+              background-color: #5c1d24 !important;
+              border: 1.5px solid #ef4444 !important;
+              outline: 1px solid rgba(239, 68, 68, 0.45) !important;
+              color: #fee2e2 !important;
+          }
+      </style>
+      """,
+      unsafe_allow_html=True,
+  )
+
+
+# Κλήση στην κορυφή του module (εφόσον τρέχει σε Streamlit context)
+try:
+  inject_imatio_styles()
+except Exception:
+  pass
 
 
 def _clean_pill_text(val):
@@ -495,6 +513,8 @@ def _build_cust_phone_map(df_customers):
 
 # --- 1. ΤΡΟΠΟΠΟΙΗΣΗ ΧΑΛΙΩΝ (TrXalia - Ενεργές + Φίλτρα) ---
 def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
+  inject_imatio_styles()
+
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
     if st.button("🏠 ΑΡΧΙΚΗ", key="back_home_xalia", use_container_width=True):
@@ -745,6 +765,8 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
 def render_delivered_xalia_tab(
     df_xalia, df_customers, get_worksheet_fn, df_items=None
 ):
+  inject_imatio_styles()
+
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
     if st.button(
@@ -865,6 +887,8 @@ def render_delivered_xalia_tab(
 
 # --- 2. ΤΡΟΠΟΠΟΙΗΣΗ ΡΟΥΧΩΝ / ΕΙΔΩΝ (TrItems - Ενεργές + Φίλτρα) ---
 def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
+  inject_imatio_styles()
+
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
     if st.button("🏠 ΑΡΧΙΚΗ", key="back_home_items", use_container_width=True):
@@ -1099,6 +1123,8 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
 
 # --- 2Β. ΠΑΡΑΔΟΜΕΝΑ ΡΟΥΧΑ ---
 def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
+  inject_imatio_styles()
+
   col_nav, col_space = st.columns([1, 2])
   with col_nav:
     if st.button(
@@ -1241,6 +1267,8 @@ def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
 
 # --- 3. ΚΑΤΑΧΩΡΗΣΗ ΡΟΥΧΩΝ / ΕΙΔΩΝ ---
 def render_item_loading_tab(df_customers, df_items, get_worksheet_fn):
+  inject_imatio_styles()
+
   if df_customers.empty:
     st.warning("⚠️ Δεν βρέθηκαν πελάτες.")
     return

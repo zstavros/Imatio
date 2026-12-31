@@ -15,7 +15,7 @@ PAGE_SIZE = 30
 
 
 def inject_imatio_styles():
-  """Εφαρμόζει compact CSS για κουμπιά, μπάρα σελίδας και 2-γραμμες pills."""
+  """Εφαρμόζει compact CSS για κουμπιά, μπάρα σελίδας και 1-γραμμη pills στα 12px."""
   st.markdown(
       """
       <style id="imatio-pill-styles">
@@ -25,10 +25,10 @@ def inject_imatio_styles():
               border-radius: 7px !important;
               border: none !important;
               font-weight: 500 !important;
-              height: 34px !important;
-              min-height: 34px !important;
+              height: 36px !important;
+              min-height: 36px !important;
               padding: 0 12px !important;
-              font-size: 13px !important;
+              font-size: 12px !important;
           }
           .stButton > button:hover {
               background-color: #28334f !important;
@@ -38,12 +38,18 @@ def inject_imatio_styles():
           }
           div[data-testid="stExpander"] summary {
               display: flex !important;
-              align-items: flex-start !important;
+              align-items: center !important;
+              flex-wrap: wrap !important;
+              gap: 5px !important;
               padding-top: 7px !important;
               padding-bottom: 7px !important;
           }
           div[data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p {
-              line-height: 1.65 !important;
+              display: flex !important;
+              align-items: center !important;
+              flex-wrap: wrap !important;
+              gap: 5px !important;
+              line-height: 1.4 !important;
               margin: 0 !important;
           }
           div[data-testid="stExpander"] summary code,
@@ -55,9 +61,9 @@ def inject_imatio_styles():
               border: 1px solid #93c5fd !important;
               border-radius: 999px !important;
               padding: 2px 8px !important;
-              margin: 1px 2px !important;
+              margin: 0 !important;
               font-family: inherit !important;
-              font-size: 11.5px !important;
+              font-size: 12px !important;
               font-weight: 600 !important;
               white-space: nowrap !important;
           }
@@ -286,34 +292,33 @@ def _build_xalia_active_label(
 ):
   is_etoimo = str(status_val).strip().lower() == "έτοιμο"
   prefix = "🔵" if is_etoimo else "📌"
-  line1 = " ".join([
-      f"{prefix} `ID: #{_clean_pill_text(tr_id)}`",
+  pills = [
+      f"`ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
       f"`Barcode: {_clean_pill_text(code_val)}`",
-  ])
-  line2_parts = [f"`Θέση: {_clean_pill_text(place_val)}`"]
+      f"`Θέση: {_clean_pill_text(place_val)}`",
+  ]
   if str(item_name).strip():
-    line2_parts.append(f"`{_clean_pill_text(item_name)}`")
-  line2_parts.append(_price_pill(price_val))
-  line2_parts.append(f"`Κατάσταση: {_clean_pill_text(status_val)}`")
-  return f"{line1}  \n{' '.join(line2_parts)}"
+    pills.append(f"`{_clean_pill_text(item_name)}`")
+  pills.append(_price_pill(price_val))
+  pills.append(f"`Κατάσταση: {_clean_pill_text(status_val)}`")
+  return f"{prefix} " + " ".join(pills)
 
 
 def _build_xalia_delivered_label(
     tr_id, c_name, phone_show, code_val, price_val, date_out, item_name
 ):
-  line1 = " ".join([
-      f"✅ `ID: #{_clean_pill_text(tr_id)}`",
+  pills = [
+      f"`ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
       f"`Barcode: {_clean_pill_text(code_val)}`",
-  ])
-  line2_parts = []
+  ]
   if str(item_name).strip():
-    line2_parts.append(f"`{_clean_pill_text(item_name)}`")
-  line2_parts.append(_price_pill(price_val))
-  line2_parts.append("`Κατάσταση: Παραδόθηκε`")
-  line2_parts.append(f"`Παράδοση: {_clean_pill_text(date_out)}`")
-  return f"{line1}  \n{' '.join(line2_parts)}"
+    pills.append(f"`{_clean_pill_text(item_name)}`")
+  pills.append(_price_pill(price_val))
+  pills.append("`Κατάσταση: Παραδόθηκε`")
+  pills.append(f"`Παράδοση: {_clean_pill_text(date_out)}`")
+  return "✅ " + " ".join(pills)
 
 
 def _build_items_active_label(
@@ -321,32 +326,32 @@ def _build_items_active_label(
 ):
   is_etoimo = str(status_val).strip().lower() == "έτοιμο"
   prefix = "🔵" if is_etoimo else "📌"
-  line1 = " ".join([
-      f"{prefix} `ID: #{_clean_pill_text(tr_id)}`",
+  pills = [
+      f"`ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
-  ])
-  line2_parts = [f"`Θέση: {_clean_pill_text(place_val)}`"]
+      f"`Θέση: {_clean_pill_text(place_val)}`",
+  ]
   if str(item_name).strip():
-    line2_parts.append(f"`{_clean_pill_text(item_name)}`")
-  line2_parts.append(_price_pill(price_val))
-  line2_parts.append(f"`Κατάσταση: {_clean_pill_text(status_val)}`")
-  return f"{line1}  \n{' '.join(line2_parts)}"
+    pills.append(f"`{_clean_pill_text(item_name)}`")
+  pills.append(_price_pill(price_val))
+  pills.append(f"`Κατάσταση: {_clean_pill_text(status_val)}`")
+  return f"{prefix} " + " ".join(pills)
 
 
 def _build_items_delivered_label(
     tr_id, c_name, phone_show, place_val, price_val, date_out, item_name
 ):
-  line1 = " ".join([
-      f"✅ `ID: #{_clean_pill_text(tr_id)}`",
+  pills = [
+      f"`ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
-  ])
-  line2_parts = [f"`Θέση: {_clean_pill_text(place_val)}`"]
+      f"`Θέση: {_clean_pill_text(place_val)}`",
+  ]
   if str(item_name).strip():
-    line2_parts.append(f"`{_clean_pill_text(item_name)}`")
-  line2_parts.append(_price_pill(price_val))
-  line2_parts.append("`Κατάσταση: Παραδόθηκε`")
-  line2_parts.append(f"`Παράδοση: {_clean_pill_text(date_out)}`")
-  return f"{line1}  \n{' '.join(line2_parts)}"
+    pills.append(f"`{_clean_pill_text(item_name)}`")
+  pills.append(_price_pill(price_val))
+  pills.append("`Κατάσταση: Παραδόθηκε`")
+  pills.append(f"`Παράδοση: {_clean_pill_text(date_out)}`")
+  return "✅ " + " ".join(pills)
 
 
 # --- ΒΟΗΘΗΤΙΚΗ ΣΥΝΑΡΤΗΣΗ ΓΙΑ ΑΣΦΑΛΗ ΑΝΑΓΝΩΣΗ ΤΙΜΩΝ ---

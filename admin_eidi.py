@@ -14,11 +14,8 @@ STATUS_OPTIONS = [
 PAGE_SIZE = 30
 
 
-def inject_imatio_styles(force=False):
+def inject_imatio_styles():
   """Εφαρμόζει το CSS των κουμπιών και των pills στην κεφαλίδα των expanders."""
-  if not force and st.session_state.get("_imatio_styles_injected"):
-    return
-  st.session_state["_imatio_styles_injected"] = True
   st.markdown(
       """
       <style id="imatio-pill-styles">
@@ -75,7 +72,6 @@ def inject_imatio_styles(force=False):
   )
 
 
-# Κλήση στην κορυφή του module (εφόσον τρέχει σε Streamlit context)
 try:
   inject_imatio_styles()
 except Exception:
@@ -121,10 +117,16 @@ def _invalidate_headers_cache(sheet_key):
   cache.pop(sheet_key, None)
 
 
+def _sync_page_select(page_key, sel_key):
+  st.session_state[page_key] = int(st.session_state[sel_key])
+
+
 def _paginate_df(df, page_size=PAGE_SIZE, key_prefix=""):
   total = len(df)
   total_pages = max(1, math.ceil(total / page_size))
   page_key = f"{key_prefix}_page"
+  sel_key = f"{key_prefix}_sel"
+
   current_page = int(st.session_state.get(page_key, 1))
   current_page = max(1, min(current_page, total_pages))
   st.session_state[page_key] = current_page
@@ -145,18 +147,23 @@ def _paginate_df(df, page_size=PAGE_SIZE, key_prefix=""):
         use_container_width=True,
     ):
       st.session_state[page_key] = current_page - 1
+      st.session_state[sel_key] = current_page - 1
       st.rerun()
   with c_sel:
-    selected_page = st.selectbox(
+    pages = list(range(1, total_pages + 1))
+    if sel_key not in st.session_state or st.session_state[sel_key] not in pages:
+      st.session_state[sel_key] = current_page
+    st.selectbox(
         "Σελίδα",
-        options=list(range(1, total_pages + 1)),
-        index=current_page - 1,
-        key=f"{key_prefix}_sel",
+        options=pages,
+        key=sel_key,
+        on_change=_sync_page_select,
+        args=(page_key, sel_key),
         label_visibility="collapsed",
     )
-    if selected_page != current_page:
-      st.session_state[page_key] = selected_page
-      st.rerun()
+    current_page = int(st.session_state[page_key])
+    start_idx = (current_page - 1) * page_size
+    end_idx = min(start_idx + page_size, total)
   with c_next:
     if st.button(
         "Επόμ. ➡️",
@@ -165,6 +172,7 @@ def _paginate_df(df, page_size=PAGE_SIZE, key_prefix=""):
         use_container_width=True,
     ):
       st.session_state[page_key] = current_page + 1
+      st.session_state[sel_key] = current_page + 1
       st.rerun()
 
   return df.iloc[start_idx:end_idx]

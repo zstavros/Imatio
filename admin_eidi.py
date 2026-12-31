@@ -585,6 +585,8 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       else []
   )
 
+
+    
   col_f1, col_f2, col_f3, col_f4, col_f5 = st.columns(
       [1.15, 1.25, 1.25, 0.9, 1.15]
   )
@@ -605,6 +607,12 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
         ["Όλες"] + available_statuses,
         index=0,
         key="flt_status_xalia",
+    )
+  with col_f5:
+    st.markdown(
+        f"<div style='padding-top:30px;font-size:14px;font-weight:600;white-space:nowrap;'>"
+        f"{total} εγγρ. · {start_idx + 1}–{end_idx}</div>",
+        unsafe_allow_html=True,
     )
 
   df_filtered = df_active.copy()

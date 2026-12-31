@@ -117,34 +117,36 @@ def _invalidate_headers_cache(sheet_key):
   cache.pop(sheet_key, None)
 
 
-def _paginate_df(df, page_size=PAGE_SIZE, key_prefix=""):
+def _get_page_slice(df, page_size=PAGE_SIZE, key_prefix="", page_override=None):
   total = len(df)
   total_pages = max(1, math.ceil(total / page_size))
   page_key = f"{key_prefix}_page"
-  sel_key = f"{key_prefix}_sel"
 
+  current_page = int(
+      page_override if page_override is not None else st.session_state.get(page_key, 1)
+  )
+  current_page = max(1, min(current_page, total_pages))
+  st.session_state[page_key] = current_page
+
+  start_idx = (current_page - 1) * page_size
+  end_idx = min(start_idx + page_size, total)
+  return df.iloc[start_idx:end_idx], total, total_pages, start_idx, end_idx
+
+
+def _render_page_select(total_pages, key_prefix=""):
+  page_key = f"{key_prefix}_page"
+  sel_key = f"{key_prefix}_sel"
   current_page = int(st.session_state.get(page_key, 1))
   current_page = max(1, min(current_page, total_pages))
-
   pages = list(range(1, total_pages + 1))
-
-  c_info, c_sel = st.columns([3.5, 1.5])
-  with c_info:
-    start_idx = (current_page - 1) * page_size
-    end_idx = min(start_idx + page_size, total)
-    st.markdown(f"**{total}** εγγραφές · **{start_idx + 1}–{end_idx}**")
-  with c_sel:
-    selected_page = st.selectbox(
-        "Σελίδα",
-        options=pages,
-        index=current_page - 1,
-        key=sel_key,
-    )
-
+  selected_page = st.selectbox(
+      "Σελίδα",
+      options=pages,
+      index=current_page - 1,
+      key=sel_key,
+  )
   st.session_state[page_key] = int(selected_page)
-  start_idx = (int(selected_page) - 1) * page_size
-  end_idx = min(start_idx + page_size, total)
-  return df.iloc[start_idx:end_idx]
+  return int(selected_page)
 
 
 def _build_price_m2_map(df_items):
@@ -555,19 +557,6 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       key="search_xalia_selectbox",
   )
 
-  col_f1, col_f2, col_f3 = st.columns(3)
-  with col_f1:
-    price_filter = st.selectbox(
-        "💶 Τιμή", ["Όλες", "Τιμή 0€", "Τιμή > 0€"], index=0, key="flt_price_xalia"
-    )
-  with col_f2:
-    date_filter = st.selectbox(
-        "📅 Ημερομηνία Παραλαβής",
-        ["Όλες", "Σημερινή"],
-        index=0,
-        key="flt_date_xalia",
-    )
-
   date_col_candidates = [
       "DateIn",
       "Date",
@@ -596,6 +585,20 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       else []
   )
 
+  col_f1, col_f2, col_f3, col_f4, col_f5 = st.columns(
+      [1.15, 1.25, 1.25, 0.9, 1.15]
+  )
+  with col_f1:
+    price_filter = st.selectbox(
+        "💶 Τιμή", ["Όλες", "Τιμή 0€", "Τιμή > 0€"], index=0, key="flt_price_xalia"
+    )
+  with col_f2:
+    date_filter = st.selectbox(
+        "📅 Ημερομηνία Παραλαβής",
+        ["Όλες", "Σημερινή"],
+        index=0,
+        key="flt_date_xalia",
+    )
   with col_f3:
     status_filter = st.selectbox(
         "📌 Κατάσταση",
@@ -655,7 +658,23 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
     st.warning("⚠️ Δεν βρέθηκαν ενεργές εγγραφές με τα επιλεγμένα φίλτρα.")
     return
 
-  df_page = _paginate_df(df_filtered, page_size=PAGE_SIZE, key_prefix="edit_xalia")
+  total_pages = max(1, math.ceil(len(df_filtered) / PAGE_SIZE))
+  with col_f4:
+    selected_page = _render_page_select(total_pages, key_prefix="edit_xalia")
+
+  df_page, total, _, start_idx, end_idx = _get_page_slice(
+      df_filtered,
+      page_size=PAGE_SIZE,
+      key_prefix="edit_xalia",
+      page_override=selected_page,
+  )
+  with col_f5:
+    st.markdown(
+        f"<div style='padding-top:32px;font-size:12px;white-space:nowrap;'>"
+        f"<b>{total}</b> εγγρ. · <b>{start_idx + 1}–{end_idx}</b></div>",
+        unsafe_allow_html=True,
+    )
+
   ws = get_worksheet_fn("TrXalia")
 
   for idx, row in df_page.iterrows():
@@ -785,7 +804,23 @@ def render_delivered_xalia_tab(
     st.warning("⚠️ Δεν βρέθηκαν παραδομένες εγγραφές.")
     return
 
-  df_page = _paginate_df(df_filtered, page_size=PAGE_SIZE, key_prefix="del_xalia")
+  total_pages = max(1, math.ceil(len(df_filtered) / PAGE_SIZE))
+  c_p1, c_p2 = st.columns([1.2, 3.8])
+  with c_p1:
+    selected_page = _render_page_select(total_pages, key_prefix="del_xalia")
+  df_page, total, _, start_idx, end_idx = _get_page_slice(
+      df_filtered,
+      page_size=PAGE_SIZE,
+      key_prefix="del_xalia",
+      page_override=selected_page,
+  )
+  with c_p2:
+    st.markdown(
+        f"<div style='padding-top:32px;font-size:12px;'>"
+        f"<b>{total}</b> εγγραφές · <b>{start_idx + 1}–{end_idx}</b></div>",
+        unsafe_allow_html=True,
+    )
+
   ws = get_worksheet_fn("TrXalia")
 
   for idx, row in df_page.iterrows():
@@ -904,19 +939,6 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
       key="search_items_selectbox",
   )
 
-  col_f1, col_f2, col_f3 = st.columns(3)
-  with col_f1:
-    price_filter = st.selectbox(
-        "💶 Τιμή", ["Όλες", "Τιμή 0€", "Τιμή > 0€"], index=0, key="flt_price_items"
-    )
-  with col_f2:
-    date_filter = st.selectbox(
-        "📅 Ημερομηνία Παραλαβής",
-        ["Όλες", "Σημερινή"],
-        index=0,
-        key="flt_date_items",
-    )
-
   date_col_candidates = [
       "DateIn",
       "Date",
@@ -945,6 +967,20 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
       else []
   )
 
+  col_f1, col_f2, col_f3, col_f4, col_f5 = st.columns(
+      [1.15, 1.25, 1.25, 0.9, 1.15]
+  )
+  with col_f1:
+    price_filter = st.selectbox(
+        "💶 Τιμή", ["Όλες", "Τιμή 0€", "Τιμή > 0€"], index=0, key="flt_price_items"
+    )
+  with col_f2:
+    date_filter = st.selectbox(
+        "📅 Ημερομηνία Παραλαβής",
+        ["Όλες", "Σημερινή"],
+        index=0,
+        key="flt_date_items",
+    )
   with col_f3:
     status_filter = st.selectbox(
         "📌 Κατάσταση",
@@ -1004,7 +1040,23 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
     st.warning("⚠️ Δεν βρέθηκαν εγγραφές με τα επιλεγμένα φίλτρα.")
     return
 
-  df_page = _paginate_df(df_filtered, page_size=PAGE_SIZE, key_prefix="edit_items")
+  total_pages = max(1, math.ceil(len(df_filtered) / PAGE_SIZE))
+  with col_f4:
+    selected_page = _render_page_select(total_pages, key_prefix="edit_items")
+
+  df_page, total, _, start_idx, end_idx = _get_page_slice(
+      df_filtered,
+      page_size=PAGE_SIZE,
+      key_prefix="edit_items",
+      page_override=selected_page,
+  )
+  with col_f5:
+    st.markdown(
+        f"<div style='padding-top:32px;font-size:12px;white-space:nowrap;'>"
+        f"<b>{total}</b> εγγρ. · <b>{start_idx + 1}–{end_idx}</b></div>",
+        unsafe_allow_html=True,
+    )
+
   ws = get_worksheet_fn("TrItems")
 
   for idx, row in df_page.iterrows():
@@ -1150,7 +1202,23 @@ def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
     st.warning("⚠️ Δεν βρέθηκαν παραδομένες εγγραφές.")
     return
 
-  df_page = _paginate_df(df_filtered, page_size=PAGE_SIZE, key_prefix="del_items")
+  total_pages = max(1, math.ceil(len(df_filtered) / PAGE_SIZE))
+  c_p1, c_p2 = st.columns([1.2, 3.8])
+  with c_p1:
+    selected_page = _render_page_select(total_pages, key_prefix="del_items")
+  df_page, total, _, start_idx, end_idx = _get_page_slice(
+      df_filtered,
+      page_size=PAGE_SIZE,
+      key_prefix="del_items",
+      page_override=selected_page,
+  )
+  with c_p2:
+    st.markdown(
+        f"<div style='padding-top:32px;font-size:12px;'>"
+        f"<b>{total}</b> εγγραφές · <b>{start_idx + 1}–{end_idx}</b></div>",
+        unsafe_allow_html=True,
+    )
+
   ws = get_worksheet_fn("TrItems")
 
   for idx, row in df_page.iterrows():
@@ -1312,9 +1380,7 @@ def render_item_loading_tab(df_customers, df_items, get_worksheet_fn):
           "Τιμή (€)", min_value=0.0, step=0.5, format="%.2f", value=0.0
       )
     with c5:
-      status = st.selectbox(
-          "Κατάσταση", STATUS_OPTIONS[:-1], index=0
-      )
+      status = st.selectbox("Κατάσταση", STATUS_OPTIONS[:-1], index=0)
 
     notes = st.text_input("Σημειώσεις", value="")
     submitted = st.form_submit_button(

@@ -3,6 +3,11 @@ import math
 import pandas as pd
 import streamlit as st
 
+try:
+  from zoneinfo import ZoneInfo
+except Exception:
+  ZoneInfo = None
+
 STATUS_OPTIONS = [
     "Πλύσιμο",
     "Φύλαξη",
@@ -12,6 +17,18 @@ STATUS_OPTIONS = [
 ]
 
 PAGE_SIZE = 30
+
+
+def _sheet_now_str():
+  """Επιστρέφει τρέχουσα ημερομηνία/ώρα στη μορφή που περιμένει το φύλλο."""
+  if ZoneInfo is not None:
+    try:
+      now_dt = datetime.now(ZoneInfo("Europe/Athens"))
+    except Exception:
+      now_dt = datetime.now()
+  else:
+    now_dt = datetime.now()
+  return now_dt.strftime("%m/%d/%Y %H:%M")
 
 
 def inject_imatio_styles():
@@ -237,7 +254,7 @@ def _save_xalia_row(
         ws.update_cell(
             sheet_row,
             col_map["dateout"],
-            datetime.now().strftime("%Y-%m-%d %H:%M"),
+            _sheet_now_str(),
         )
       elif is_delivered_tab and new_st != "Παραδόθηκε":
         ws.update_cell(sheet_row, col_map["dateout"], "")
@@ -621,6 +638,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
     if date_col:
       today_iso = datetime.now().strftime("%Y-%m-%d")
       today_gr = datetime.now().strftime("%d/%m/%Y")
+      today_us = datetime.now().strftime("%m/%d/%Y")
       today_gr_short = today_gr
       try:
         today_gr_short = datetime.now().strftime("%#d/%#m/%Y")
@@ -630,6 +648,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       mask_today = (
           col_as_str.str.contains(today_iso, case=False, na=False)
           | col_as_str.str.contains(today_gr, case=False, na=False)
+          | col_as_str.str.contains(today_us, case=False, na=False)
           | col_as_str.str.contains(today_gr_short, case=False, na=False)
       )
       df_filtered = df_filtered[mask_today]
@@ -1004,6 +1023,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
     if date_col:
       today_iso = datetime.now().strftime("%Y-%m-%d")
       today_gr = datetime.now().strftime("%d/%m/%Y")
+      today_us = datetime.now().strftime("%m/%d/%Y")
       today_gr_short = today_gr
       try:
         today_gr_short = datetime.now().strftime("%#d/%#m/%Y")
@@ -1013,6 +1033,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
       mask_today = (
           col_as_str.str.contains(today_iso, case=False, na=False)
           | col_as_str.str.contains(today_gr, case=False, na=False)
+          | col_as_str.str.contains(today_us, case=False, na=False)
           | col_as_str.str.contains(today_gr_short, case=False, na=False)
       )
       df_filtered = df_filtered[mask_today]
@@ -1111,7 +1132,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
               ws.update_cell(
                   sheet_row,
                   cols.index("DateOut") + 1,
-                  datetime.now().strftime("%Y-%m-%d %H:%M"),
+                  _sheet_now_str(),
               )
 
           st.session_state["df_tr_items"] = pd.DataFrame(ws.get_all_records())
@@ -1405,7 +1426,7 @@ def render_item_loading_tab(df_customers, df_items, get_worksheet_fn):
           if unit_price > 0
           else float(price_map.get(item_name, 0.0)) * int(qty)
       )
-      now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+      now_str = _sheet_now_str()
 
       row_dict = {
           "TransactionID": next_id,

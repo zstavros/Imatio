@@ -15,7 +15,6 @@ PAGE_SIZE = 30
 
 
 def inject_imatio_styles():
-  """Εφαρμόζει compact CSS για κουμπιά, μπάρα σελίδας και 1-γραμμη pills στα 12px."""
   st.markdown(
       """
       <style id="imatio-pill-styles">
@@ -126,45 +125,25 @@ def _paginate_df(df, page_size=PAGE_SIZE, key_prefix=""):
 
   current_page = int(st.session_state.get(page_key, 1))
   current_page = max(1, min(current_page, total_pages))
-  st.session_state[page_key] = current_page
 
-  start_idx = (current_page - 1) * page_size
-  end_idx = min(start_idx + page_size, total)
+  pages = list(range(1, total_pages + 1))
 
-  c_info, c_prev, c_sel, c_next = st.columns([3.4, 0.85, 0.75, 0.85])
+  c_info, c_sel = st.columns([3.5, 1.5])
   with c_info:
+    start_idx = (current_page - 1) * page_size
+    end_idx = min(start_idx + page_size, total)
     st.markdown(f"**{total}** εγγραφές · **{start_idx + 1}–{end_idx}**")
-  with c_prev:
-    if st.button(
-        "⬅️ Προηγ.",
-        key=f"{key_prefix}_prev",
-        disabled=(current_page <= 1),
-        use_container_width=True,
-    ):
-      st.session_state[page_key] = current_page - 1
-      st.rerun()
   with c_sel:
-    pages = list(range(1, total_pages + 1))
     selected_page = st.selectbox(
         "Σελίδα",
         options=pages,
         index=current_page - 1,
         key=sel_key,
-        label_visibility="collapsed",
     )
-    if selected_page != current_page:
-      st.session_state[page_key] = selected_page
-      st.rerun()
-  with c_next:
-    if st.button(
-        "Επόμ. ➡️",
-        key=f"{key_prefix}_next",
-        disabled=(current_page >= total_pages),
-        use_container_width=True,
-    ):
-      st.session_state[page_key] = current_page + 1
-      st.rerun()
 
+  st.session_state[page_key] = int(selected_page)
+  start_idx = (int(selected_page) - 1) * page_size
+  end_idx = min(start_idx + page_size, total)
   return df.iloc[start_idx:end_idx]
 
 
@@ -345,7 +324,6 @@ def _build_items_delivered_label(
   return "✅ " + " ".join(pills)
 
 
-# --- ΒΟΗΘΗΤΙΚΗ ΣΥΝΑΡΤΗΣΗ ΓΙΑ ΑΣΦΑΛΗ ΑΝΑΓΝΩΣΗ ΤΙΜΩΝ ---
 def parse_price_safe(val):
   if pd.isna(val) or val == "" or val is None:
     return 0.0
@@ -431,11 +409,7 @@ def _render_xalia_dims_and_price_inputs(
         **cb_kwargs,
     )
   with c_m2:
-    st.text_input(
-        "Σύνολο m²",
-        disabled=True,
-        key=m2_view_key,
-    )
+    st.text_input("Σύνολο m²", disabled=True, key=m2_view_key)
   with c_pm2:
     new_pm2 = st.number_input(
         "Τιμή / m² (€)",
@@ -447,11 +421,7 @@ def _render_xalia_dims_and_price_inputs(
     )
   with c_prc:
     new_price = st.number_input(
-        "Τιμή (€)",
-        min_value=0.0,
-        step=0.5,
-        format="%.2f",
-        key=prc_key,
+        "Τιμή (€)", min_value=0.0, step=0.5, format="%.2f", key=prc_key
     )
 
   m2_after = round(float(new_len) * float(new_hei), 2)
@@ -511,7 +481,6 @@ def _build_cust_phone_map(df_customers):
   return cust_phone_map
 
 
-# --- 1. ΤΡΟΠΟΠΟΙΗΣΗ ΧΑΛΙΩΝ (TrXalia - Ενεργές + Φίλτρα) ---
 def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
   inject_imatio_styles()
 
@@ -589,10 +558,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
   col_f1, col_f2, col_f3 = st.columns(3)
   with col_f1:
     price_filter = st.selectbox(
-        "💶 Τιμή",
-        ["Όλες", "Τιμή 0€", "Τιμή > 0€"],
-        index=0,
-        key="flt_price_xalia",
+        "💶 Τιμή", ["Όλες", "Τιμή 0€", "Τιμή > 0€"], index=0, key="flt_price_xalia"
     )
   with col_f2:
     date_filter = st.selectbox(
@@ -674,9 +640,7 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
       )
       df_filtered = df_filtered[mask_today]
     else:
-      st.warning(
-          "⚠️ Δεν βρέθηκε στήλη ημερομηνίας παραλαβής στον πίνακα `TrXalia`."
-      )
+      st.warning("⚠️ Δεν βρέθηκε στήλη ημερομηνίας παραλαβής στον πίνακα `TrXalia`.")
 
   if (
       status_filter != "Όλες"
@@ -761,7 +725,6 @@ def render_edit_xalia_tab(df_xalia, df_customers, df_items, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 1Β. ΠΑΡΑΔΟΜΕΝΑ ΧΑΛΙΑ ---
 def render_delivered_xalia_tab(
     df_xalia, df_customers, get_worksheet_fn, df_items=None
 ):
@@ -885,7 +848,6 @@ def render_delivered_xalia_tab(
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 2. ΤΡΟΠΟΠΟΙΗΣΗ ΡΟΥΧΩΝ / ΕΙΔΩΝ (TrItems - Ενεργές + Φίλτρα) ---
 def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   inject_imatio_styles()
 
@@ -945,10 +907,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   col_f1, col_f2, col_f3 = st.columns(3)
   with col_f1:
     price_filter = st.selectbox(
-        "💶 Τιμή",
-        ["Όλες", "Τιμή 0€", "Τιμή > 0€"],
-        index=0,
-        key="flt_price_items",
+        "💶 Τιμή", ["Όλες", "Τιμή 0€", "Τιμή > 0€"], index=0, key="flt_price_items"
     )
   with col_f2:
     date_filter = st.selectbox(
@@ -1030,9 +989,7 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
       )
       df_filtered = df_filtered[mask_today]
     else:
-      st.warning(
-          "⚠️ Δεν βρέθηκε στήλη ημερομηνίας παραλαβής στον πίνακα `TrItems`."
-      )
+      st.warning("⚠️ Δεν βρέθηκε στήλη ημερομηνίας παραλαβής στον πίνακα `TrItems`.")
 
   if (
       status_filter != "Όλες"
@@ -1121,7 +1078,6 @@ def render_edit_items_tab(df_items_trans, df_customers, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 2Β. ΠΑΡΑΔΟΜΕΝΑ ΡΟΥΧΑ ---
 def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
   inject_imatio_styles()
 
@@ -1265,27 +1221,164 @@ def render_delivered_items_tab(df_items_trans, df_customers, get_worksheet_fn):
           st.error(f"❌ Σφάλμα: {e}")
 
 
-# --- 3. ΚΑΤΑΧΩΡΗΣΗ ΡΟΥΧΩΝ / ΕΙΔΩΝ ---
 def render_item_loading_tab(df_customers, df_items, get_worksheet_fn):
   inject_imatio_styles()
 
-  if df_customers.empty:
+  col_nav, _ = st.columns([1, 3])
+  with col_nav:
+    if st.button(
+        "🏠 ΑΡΧΙΚΗ", key="back_home_load_items", use_container_width=True
+    ):
+      st.session_state["active_subview"] = "menu"
+      st.rerun()
+
+  st.subheader("📥 Παραλαβή / Καταχώρηση Ρούχων")
+
+  if df_customers is None or df_customers.empty:
     st.warning("⚠️ Δεν βρέθηκαν πελάτες.")
     return
 
-  name_col = "CuName" if "CuName" in df_customers.columns else "Name"
-  cust_choices = ["-- Επιλέξτε Πελάτη --"] + df_customers[
-      name_col
-  ].dropna().tolist()
+  df_cust = df_customers.copy()
+  df_cust.columns = [str(c).strip() for c in df_cust.columns]
+  name_col = next(
+      (c for c in ["CuName", "Name", "CustomerName"] if c in df_cust.columns),
+      None,
+  )
+  if not name_col:
+    st.error("❌ Δεν βρέθηκε στήλη ονόματος πελάτη.")
+    return
+
+  cust_choices = ["-- Επιλέξτε Πελάτη --"] + sorted(
+      df_cust[name_col].dropna().astype(str).str.strip().unique().tolist()
+  )
 
   item_choices = ["-- Επιλέξτε Είδος --"]
-  if not df_items.empty:
-    df_items.columns = [str(c).strip() for c in df_items.columns]
+  price_map = {}
+  if df_items is not None and not df_items.empty:
+    df_it = df_items.copy()
+    df_it.columns = [str(c).strip() for c in df_it.columns]
     col_name_key = next(
-        (ik for ik in ["ItName", "Name", "ItemName"] if ik in df_items.columns),
+        (ik for ik in ["ItName", "Name", "ItemName"] if ik in df_it.columns),
+        None,
+    )
+    col_cat_key = next(
+        (
+            ck
+            for ck in ["Category", "CAT", "CategoryName"]
+            if ck in df_it.columns
+        ),
         None,
     )
     if col_name_key:
-      item_choices.extend(
-          sorted(df_items[col_name_key].dropna().astype(str).unique().tolist())
+      sub_it = df_it
+      if col_cat_key:
+        only_clothes = df_it[
+            df_it[col_cat_key].astype(str).str.strip().str.lower() != "χαλιά"
+        ]
+        if not only_clothes.empty:
+          sub_it = only_clothes
+      names = sorted(
+          sub_it[col_name_key].dropna().astype(str).str.strip().unique().tolist()
       )
+      item_choices.extend(names)
+
+      price_col = next(
+          (
+              c
+              for c in ["Price", "UnitPrice", "TotalPrice", "Τιμή"]
+              if c in df_it.columns
+          ),
+          None,
+      )
+      if price_col:
+        for _, r in sub_it.iterrows():
+          n = str(r.get(col_name_key, "")).strip()
+          if n:
+            price_map[n] = parse_price_safe(r.get(price_col, 0.0))
+
+  with st.form("form_load_items", clear_on_submit=True):
+    customer_name = st.selectbox("Πελάτης", cust_choices, index=0)
+    c1, c2, c3 = st.columns(3)
+    with c1:
+      item_name = st.selectbox("Είδος", item_choices, index=0)
+    with c2:
+      qty = st.number_input("Τεμάχια", min_value=1, step=1, value=1)
+    with c3:
+      place = st.text_input("Ράφι / Θέση", value="")
+
+    c4, c5 = st.columns(2)
+    with c4:
+      unit_price = st.number_input(
+          "Τιμή (€)", min_value=0.0, step=0.5, format="%.2f", value=0.0
+      )
+    with c5:
+      status = st.selectbox(
+          "Κατάσταση", STATUS_OPTIONS[:-1], index=0
+      )
+
+    notes = st.text_input("Σημειώσεις", value="")
+    submitted = st.form_submit_button(
+        "💾 Καταχώρηση Παραλαβής", type="primary", use_container_width=True
+    )
+
+  if submitted:
+    if customer_name == "-- Επιλέξτε Πελάτη --" or item_name == "-- Επιλέξτε Είδος --":
+      st.error("❌ Επιλέξτε πελάτη και είδος.")
+      return
+
+    try:
+      ws = get_worksheet_fn("TrItems")
+      cols = _get_cached_headers(ws, "TrItems")
+      existing_ids = ws.col_values(1)[1:]
+      numeric_ids = []
+      for x in existing_ids:
+        try:
+          numeric_ids.append(int(str(x).strip()))
+        except Exception:
+          pass
+      next_id = (max(numeric_ids) + 1) if numeric_ids else 1
+
+      final_price = (
+          float(unit_price) * int(qty)
+          if unit_price > 0
+          else float(price_map.get(item_name, 0.0)) * int(qty)
+      )
+      now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+      row_dict = {
+          "TransactionID": next_id,
+          "CustomerName": customer_name,
+          "ItName": item_name,
+          "Qty": int(qty),
+          "Place": place.strip(),
+          "Shelf": place.strip(),
+          "TotalPrice": round(final_price, 2),
+          "Status": status,
+          "DateIn": now_str,
+          "DateOut": "",
+          "Notes": notes.strip(),
+      }
+
+      if cols:
+        new_row = [row_dict.get(c, "") for c in cols]
+      else:
+        new_row = [
+            next_id,
+            customer_name,
+            item_name,
+            int(qty),
+            place.strip(),
+            round(final_price, 2),
+            status,
+            now_str,
+            "",
+            notes.strip(),
+        ]
+
+      ws.append_row(new_row, value_input_option="USER_ENTERED")
+      st.session_state["df_tr_items"] = pd.DataFrame(ws.get_all_records())
+      st.success(f"✅ Καταχωρήθηκε #{next_id} ({customer_name} — {item_name}).")
+      st.rerun()
+    except Exception as e:
+      _invalidate_headers_cache("TrItems")
+      st.error(f"❌ Σφάλμα καταχώρησης: {e}")

@@ -84,8 +84,8 @@ def _price_pill(price_val):
   except Exception:
     is_zero = clean_p in ("0", "0.0", "0.00")
   if is_zero:
-    return f"`🔴 {clean_p}€`"
-  return f"`{clean_p}€`"
+    return f"`🔴 Τιμή: {clean_p}€`"
+  return f"`Τιμή: {clean_p}€`"
 
 
 def _parse_dim_safe(val):
@@ -131,9 +131,7 @@ def _paginate_df(df, page_size=PAGE_SIZE, key_prefix=""):
 
   c_info, c_prev, c_sel, c_next = st.columns([3.4, 0.85, 0.75, 0.85])
   with c_info:
-    st.markdown(
-        f"**{total}** εγγραφές · **{start_idx + 1}–{end_idx}**"
-    )
+    st.markdown(f"**{total}** εγγραφές · **{start_idx + 1}–{end_idx}**")
   with c_prev:
     if st.button(
         "⬅️ Προηγ.",
@@ -289,15 +287,15 @@ def _build_xalia_active_label(
   is_etoimo = str(status_val).strip().lower() == "έτοιμο"
   prefix = "🔵" if is_etoimo else "📌"
   line1 = " ".join([
-      f"{prefix} `#{_clean_pill_text(tr_id)}`",
+      f"{prefix} `ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
-      f"`BC: {_clean_pill_text(code_val)}`",
+      f"`Barcode: {_clean_pill_text(code_val)}`",
   ])
-  line2_parts = [f"`Θ: {_clean_pill_text(place_val)}`"]
+  line2_parts = [f"`Θέση: {_clean_pill_text(place_val)}`"]
   if str(item_name).strip():
     line2_parts.append(f"`{_clean_pill_text(item_name)}`")
   line2_parts.append(_price_pill(price_val))
-  line2_parts.append(f"`{_clean_pill_text(status_val)}`")
+  line2_parts.append(f"`Κατάσταση: {_clean_pill_text(status_val)}`")
   return f"{line1}  \n{' '.join(line2_parts)}"
 
 
@@ -305,14 +303,15 @@ def _build_xalia_delivered_label(
     tr_id, c_name, phone_show, code_val, price_val, date_out, item_name
 ):
   line1 = " ".join([
-      f"✅ `#{_clean_pill_text(tr_id)}`",
+      f"✅ `ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
-      f"`BC: {_clean_pill_text(code_val)}`",
+      f"`Barcode: {_clean_pill_text(code_val)}`",
   ])
   line2_parts = []
   if str(item_name).strip():
     line2_parts.append(f"`{_clean_pill_text(item_name)}`")
   line2_parts.append(_price_pill(price_val))
+  line2_parts.append("`Κατάσταση: Παραδόθηκε`")
   line2_parts.append(f"`Παράδοση: {_clean_pill_text(date_out)}`")
   return f"{line1}  \n{' '.join(line2_parts)}"
 
@@ -323,14 +322,14 @@ def _build_items_active_label(
   is_etoimo = str(status_val).strip().lower() == "έτοιμο"
   prefix = "🔵" if is_etoimo else "📌"
   line1 = " ".join([
-      f"{prefix} `#{_clean_pill_text(tr_id)}`",
+      f"{prefix} `ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
   ])
-  line2_parts = [f"`Θ: {_clean_pill_text(place_val)}`"]
+  line2_parts = [f"`Θέση: {_clean_pill_text(place_val)}`"]
   if str(item_name).strip():
     line2_parts.append(f"`{_clean_pill_text(item_name)}`")
   line2_parts.append(_price_pill(price_val))
-  line2_parts.append(f"`{_clean_pill_text(status_val)}`")
+  line2_parts.append(f"`Κατάσταση: {_clean_pill_text(status_val)}`")
   return f"{line1}  \n{' '.join(line2_parts)}"
 
 
@@ -338,13 +337,14 @@ def _build_items_delivered_label(
     tr_id, c_name, phone_show, place_val, price_val, date_out, item_name
 ):
   line1 = " ".join([
-      f"✅ `#{_clean_pill_text(tr_id)}`",
+      f"✅ `ID: #{_clean_pill_text(tr_id)}`",
       f"`{_clean_pill_text(c_name)} ({_clean_pill_text(phone_show)})`",
   ])
-  line2_parts = [f"`Θ: {_clean_pill_text(place_val)}`"]
+  line2_parts = [f"`Θέση: {_clean_pill_text(place_val)}`"]
   if str(item_name).strip():
     line2_parts.append(f"`{_clean_pill_text(item_name)}`")
   line2_parts.append(_price_pill(price_val))
+  line2_parts.append("`Κατάσταση: Παραδόθηκε`")
   line2_parts.append(f"`Παράδοση: {_clean_pill_text(date_out)}`")
   return f"{line1}  \n{' '.join(line2_parts)}"
 
